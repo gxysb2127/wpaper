@@ -1,0 +1,2665 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#1f4e79">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="验收班无纸化">
+<meta name="mobile-web-app-capable" content="yes">
+<title>验收班无纸化办公系统</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f4e79'/%3E%3Cpath d='M9 10.5h14M9 16h14M9 21.5h9' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --canvas:#eef1f4;
+    --surface:#ffffff;
+    --ink:#12212e;
+    --ink-2:#51636f;
+    --ink-3:#8394a0;
+    --line:#d3dbe2;
+    --line-strong:#9fb0bd;
+    --accent:#1f4e79;
+    --accent-ink:#ffffff;
+    --accent-soft:#e3ecf4;
+    --ok:#1a6b4f;
+    --ok-soft:#e2f1ea;
+    --warn:#a45b12;
+    --warn-soft:#fbefdf;
+    --bad:#a5281f;
+    --bad-soft:#fbe6e4;
+    --radius:4px;
+    --radius-lg:6px;
+    --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px;
+    --font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+    --focus:#2f7dc4;
+    --tabbar-h:58px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:var(--font);background:var(--canvas);color:var(--ink);
+    font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%;
+    padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom,0px));
+  }
+  .wrap{max-width:900px;margin:0 auto;padding:0 clamp(10px,3vw,20px)}
+  h1,h2,h3{margin:0;font-weight:650;letter-spacing:.01em}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{background:var(--accent);color:var(--accent-ink);position:sticky;top:0;z-index:30;box-shadow:0 1px 0 rgba(0,0,0,.12)}
+  .topbar .wrap{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+  .topbar h1{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+  .topbar .who{flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+  .topbar .spacer{flex:1}
+  .who{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+  .who b{font-weight:650}
+  .who .lnk{background:none;border:0;color:rgba(255,255,255,.8);font-size:12px;text-decoration:underline;cursor:pointer;padding:2px 0 2px 4px;font-family:inherit}
+
+  /* ---------- 底部导航 ---------- */
+  .tabbar{
+    position:fixed;left:0;right:0;bottom:0;z-index:40;
+    background:rgba(255,255,255,.97);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    box-shadow:0 -1px 8px rgba(18,33,46,.06);
+  }
+  .tabbar .inner{max-width:900px;margin:0 auto;display:flex}
+  .tabbar button{
+    flex:1;border:0;background:none;font-family:inherit;cursor:pointer;
+    padding:7px 2px 6px;color:var(--ink-3);-webkit-tap-highlight-color:transparent;
+    display:flex;flex-direction:column;align-items:center;gap:2px;height:var(--tabbar-h);
+    transition:color .12s;
+  }
+  .tabbar button svg{width:22px;height:22px;display:block}
+  .tabbar button span{font-size:11px;line-height:1.2;letter-spacing:.02em;white-space:nowrap}
+  .tabbar button[aria-selected="true"]{color:var(--accent);font-weight:650}
+  .tabbar button[aria-selected="true"] svg{stroke-width:2.2}
+
+  /* ---------- 面板 ---------- */
+  .panel{display:none}
+  .panel.is-on{display:block}
+
+  /* ---------- 卡片 ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);margin-top:var(--sp-3);overflow:hidden}
+  .card-hd{display:flex;align-items:center;gap:8px;padding:11px var(--sp-4);border-bottom:1px solid var(--line);background:#f8fafb;flex-wrap:wrap}
+  .card-hd h2{font-size:14px;letter-spacing:.02em;margin-right:8px}
+  .card-hd .hint{font-size:12px;color:var(--ink-3)}
+  .card-hd .spacer{flex:1}
+  .card-bd{padding:var(--sp-4)}
+  .card-bd.tight{padding:var(--sp-3)}
+
+  /* ---------- 表单 ---------- */
+  .fld{display:block;margin-bottom:12px}
+  .fld > span{display:block;font-size:13px;color:var(--ink-2);margin-bottom:5px;font-weight:600}
+  .fld > span .req{color:var(--bad);font-weight:700}
+  .fld > span .opt{color:var(--ink-3);font-weight:400;font-size:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row > .fld{flex:1 1 150px;min-width:0;margin-bottom:12px}
+  input[type=text],input[type=date],input[type=time],input[type=number],input[type=password],input[type=email],select,textarea{
+    width:100%;font-family:inherit;font-size:16px;color:var(--ink);
+    background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);
+    padding:9px 10px;line-height:1.4;outline:none;transition:border-color .12s,box-shadow .12s;
+    -webkit-appearance:none;appearance:none;
+  }
+  input:focus,select:focus,textarea:focus{border-color:var(--focus);box-shadow:0 0 0 3px rgba(47,125,196,.16)}
+  textarea{resize:vertical;min-height:64px}
+  select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2351636f' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:11px;padding-right:30px}
+  input[readonly]{background:#f4f6f8;color:var(--ink-2)}
+  .fld .tip{font-size:12px;color:var(--ink-3);margin-top:4px;line-height:1.4}
+
+  /* ---------- 按钮 ---------- */
+  .btn{
+    font-family:inherit;font-size:15px;font-weight:600;line-height:1.2;
+    padding:11px 16px;border-radius:var(--radius);border:1px solid var(--line-strong);
+    background:var(--surface);color:var(--ink);cursor:pointer;
+    -webkit-tap-highlight-color:transparent;transition:background .12s,border-color .12s;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  }
+  .btn:active{background:#f2f5f7}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn-primary:active{background:#173d5f}
+  .btn-ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  .btn-ok:active{background:#14513c}
+  .btn-ghost{background:transparent;border-color:var(--line);color:var(--ink-2)}
+  .btn-sm{font-size:13px;padding:7px 11px}
+  .btn-block{width:100%}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px}
+  .actions .spacer{flex:1}
+
+  /* ---------- 提示 ---------- */
+  .note{font-size:12.5px;color:var(--ink-2);line-height:1.6;margin:0}
+  .note b{color:var(--ink)}
+  .hint{font-size:12px;color:var(--ink-3)}
+
+  /* ---------- 徽标 ---------- */
+  .badge{display:inline-block;font-size:11.5px;padding:1.5px 7px;border-radius:20px;font-weight:650;white-space:nowrap}
+  .badge.ok{background:var(--ok-soft);color:var(--ok)}
+  .badge.warn{background:var(--warn-soft);color:var(--warn)}
+  .badge.bad{background:var(--bad-soft);color:var(--bad)}
+  .badge.idle{background:#eef1f4;color:var(--ink-3)}
+
+  /* ---------- 表格 ---------- */
+  .tb{width:100%;border-collapse:collapse;font-size:13px}
+  .tb th{background:#f2f5f8;color:var(--ink-2);font-weight:650;text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12.5px}
+  .tb td{padding:9px;border-bottom:1px solid #e8edf1;vertical-align:top}
+  .tb tr:last-child td{border-bottom:0}
+  .tb td.em{white-space:nowrap;color:var(--ink-2)}
+  .tb td.tx{min-width:120px}
+  .tb .mini{font-family:inherit;font-size:12px;padding:4px 8px;border-radius:3px;border:1px solid var(--line-strong);background:#fff;color:var(--ink-2);cursor:pointer;margin-right:4px}
+  .tb .mini:active{background:#f2f5f7}
+  .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+  /* ---------- 登录遮罩 ---------- */
+  .auth{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#1f4e79,#123049 70%);display:none;align-items:center;justify-content:center;padding:20px}
+  .auth.is-on{display:flex}
+  .auth-card{width:100%;max-width:360px;background:#fff;border-radius:10px;padding:24px 20px 20px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  .auth-card h2{font-size:18px;margin-bottom:4px;color:var(--accent)}
+  .auth-card .sub{font-size:12.5px;color:var(--ink-3);margin:0 0 18px}
+  .auth-msg{font-size:13px;color:var(--bad);min-height:19px;margin:2px 0 10px}
+  .auth-msg.is-ok{color:var(--ok)}
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 18px + env(safe-area-inset-bottom,0px));
+    transform:translateX(-50%) translateY(8px);
+    background:rgba(18,33,46,.94);color:#fff;font-size:14px;line-height:1.4;
+    padding:10px 16px;border-radius:22px;max-width:86vw;text-align:center;
+    opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:120;
+  }
+  .toast.is-on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---------- 计算展示 ---------- */
+  .calc{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    background:#f6f9fb;border:1px dashed var(--line-strong);border-radius:var(--radius);
+    padding:9px 11px;font-size:13px;color:var(--ink-2);margin-bottom:12px;
+  }
+  .calc b{font-size:16px;color:var(--accent);font-variant-numeric:tabular-nums}
+  .calc .verdict{margin-left:auto}
+
+  /* ---------- 分段控件 ---------- */
+  .seg{display:flex;background:#e7ecf1;border-radius:5px;padding:3px;gap:2px;margin-bottom:var(--sp-3)}
+  .seg button{
+    flex:1;border:0;background:none;font-family:inherit;font-size:13.5px;font-weight:600;
+    color:var(--ink-2);padding:8px 6px;border-radius:4px;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .seg button[aria-selected="true"]{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(18,33,46,.12)}
+
+  /* ---------- 料型块 ---------- */
+  .goods-box{border:1px solid var(--line);border-radius:var(--radius-lg);margin-bottom:12px;overflow:hidden;background:#fff}
+  .goods-hd{display:flex;align-items:center;gap:8px;padding:10px 13px;background:#f5f8fa;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .goods-hd .name{font-size:14px;font-weight:650;color:var(--accent)}
+  .goods-hd .std{font-size:11.5px;color:var(--ink-3)}
+  .goods-hd .spacer{flex:1}
+  .goods-bd{padding:13px}
+  .goods-box.is-off{opacity:.5}
+  .sw{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);cursor:pointer;user-select:none}
+  .sw input{width:auto;margin:0;accent-color:var(--accent)}
+
+  /* ---------- 台账条目 ---------- */
+  .item{border:1px solid var(--line);border-radius:var(--radius-lg);margin-bottom:9px;background:#fff;overflow:hidden}
+  .item-hd{display:flex;gap:8px;align-items:baseline;padding:9px 12px;background:#f7f9fb;border-bottom:1px solid #e8edf1;flex-wrap:wrap}
+  .item-hd .no{font-size:11.5px;color:#fff;background:var(--accent);border-radius:3px;padding:0 6px;font-weight:650}
+  .item-hd .g{font-size:14px;font-weight:650}
+  .item-hd .spacer{flex:1}
+  .item-bd{padding:10px 12px;font-size:13px;color:var(--ink-2);line-height:1.7}
+  .item-bd .kv{display:block;margin:0 0 3px}
+  .item-bd .kv i{font-style:normal;color:var(--ink-3);font-size:12px;margin-right:3px}
+  .item-ft{display:flex;gap:6px;padding:0 12px 10px;flex-wrap:wrap}
+
+  /* ---------- 设置项 ---------- */
+  .set-row{display:flex;align-items:center;gap:8px;padding:13px 0;border-bottom:1px solid #eef1f4;flex-wrap:wrap}
+  .set-row:last-child{border-bottom:0}
+  .set-row .lbl{flex:1 0 100%;margin-bottom:4px}
+  .set-row .lbl b{display:block;font-size:14px;margin-bottom:2px}
+  .set-row .lbl span{font-size:12px;color:var(--ink-3)}
+  .set-row input[type="date"]{flex:1 1 0;min-width:0;width:auto}
+  .set-row .btn{flex:0 0 auto}
+
+  /* ---------- SQL 框 ---------- */
+  #sqlBox{margin-top:8px}
+  #sqlTa{
+    width:100%;height:220px;font-family:Consolas,Menlo,monospace;font-size:12px;line-height:1.5;
+    padding:10px;border:1px solid var(--line);border-radius:8px;background:#fbfcfd;resize:vertical;color:var(--ink-2);
+  }
+
+  /* ---------- 空态 ---------- */
+  .empty{padding:26px 16px;text-align:center;color:var(--ink-3);font-size:13.5px;line-height:1.7}
+
+  @media (min-width:760px){
+    .tabbar .inner{max-width:900px}
+    .tabbar button span{font-size:12px}
+    .row > .fld{flex:1 1 180px}
+  }
+  /* ---------- 上一班卡片 ---------- */
+  .prev{border-color:#b9cfe2;box-shadow:0 1px 3px rgba(31,78,121,.08)}
+  .prev .card-hd{background:var(--accent-soft);border-bottom-color:#c9dceb}
+  .prev .card-hd h2{color:var(--accent)}
+  .prev-body{
+    font-size:15px;line-height:1.75;white-space:pre-wrap;word-break:break-word;
+    background:#fbfcfd;border:1px solid var(--line);border-radius:var(--radius);
+    padding:12px;margin-bottom:var(--sp-3);
+  }
+  .prev-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2);margin-bottom:var(--sp-3)}
+  .prev-meta b{color:var(--ink);font-weight:650}
+  .prev-empty .card-hd{background:var(--warn-soft);border-bottom-color:#eed9bd}
+  .prev-empty .card-hd h2{color:var(--warn)}
+  .stamp{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:650;padding:3px 10px;border-radius:20px}
+  .stamp.ok{background:var(--ok-soft);color:var(--ok)}
+  .stamp.wait{background:var(--warn-soft);color:var(--warn)}
+  .note.is-ok{border-left-color:var(--ok);background:var(--ok-soft);color:#14523d;padding:8px 10px;border-left:3px solid var(--ok);border-radius:3px}
+
+  /* ---------- 弹层 ---------- */
+  .modal{position:fixed;inset:0;z-index:110;background:rgba(18,33,46,.55);display:none;align-items:center;justify-content:center;padding:20px}
+  .modal.is-on{display:flex}
+  .modal-card{width:100%;max-width:380px;background:#fff;border-radius:10px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  .modal-card h2{font-size:16px;color:var(--accent);margin-bottom:4px}
+  .modal-card .sub{font-size:12.5px;color:var(--ink-3);margin:0 0 16px;line-height:1.5}
+  .modal-card .actions{margin-top:16px}
+  .modal-card .actions .btn{flex:1}
+</style>
+</head>
+<body>
+
+<!-- ============ 顶栏 ============ -->
+<header class="topbar">
+  <div class="wrap">
+    <h1>验收班无纸化办公系统</h1>
+    <span class="spacer"></span>
+    <span class="who">当前 <b id="whoName">—</b><button class="lnk" id="btnLogout" type="button">退出</button></span>
+  </div>
+</header>
+
+<!-- ============ 1. 厂内加工 ============ -->
+<section class="panel is-on" id="panel-mill" role="tabpanel" aria-labelledby="tab-mill">
+  <div class="wrap">
+
+    <div class="card">
+      <div class="card-hd">
+        <h2>厂内加工筛分记录</h2>
+        <span class="spacer"></span>
+        <span class="hint" id="millHint"></span>
+      </div>
+      <div class="card-bd">
+        <div class="row">
+          <label class="fld"><span>筛分日期</span><input type="date" id="millDate"></label>
+        </div>
+        <p class="note">只填重量，比例自动算。当天没做的料型把开关关掉，导出时就不出现那一行。</p>
+      </div>
+    </div>
+
+    <div id="millBox"></div>
+
+    <div class="card">
+      <div class="card-bd">
+        <button class="btn btn-primary btn-block" id="btnMillSave" type="button">保存本日筛分记录</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h2>最近记录</h2><span class="spacer"></span><span class="hint" id="millRecentHint"></span></div>
+      <div class="card-bd tight"><div id="millRecent"></div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 2. 原辅料验收 ============ -->
+<section class="panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw">
+  <div class="wrap">
+
+    <div class="card">
+      <div class="card-hd">
+        <h2>原辅材料验收登记</h2>
+        <span class="spacer"></span>
+        <span class="hint" id="rawHint"></span>
+      </div>
+      <div class="card-bd">
+        <div class="row">
+          <label class="fld"><span>日期</span><input type="date" id="rawDate"></label>
+        </div>
+
+        <div class="row">
+          <label class="fld" style="flex:1 1 100%"><span>货物名称 <b class="req">*</b></span>
+            <input type="text" id="rawGoods" list="goodsList" autocomplete="off" placeholder="例：高碳锰铁">
+          </label>
+        </div>
+        <div class="row">
+          <label class="fld" style="flex:1 1 100%"><span>供货厂家</span>
+            <input type="text" id="rawSupplier" list="supplierList" autocomplete="off" placeholder="例：化德县蒙誉铁合金有限公司">
+          </label>
+        </div>
+        <div class="row">
+          <label class="fld"><span>车号</span><input type="text" id="rawCars" autocomplete="off" placeholder="多个用空格分开"></label>
+          <label class="fld"><span>验收时间</span><input type="text" id="rawTime" list="timeList" autocomplete="off" placeholder="上午 / 下午 / 9:27"></label>
+        </div>
+        <div class="row">
+          <label class="fld" style="flex:1 1 100%"><span>验收结果</span>
+            <input type="text" id="rawResult" list="resultList" autocomplete="off" placeholder="例：筛上筛下合格">
+          </label>
+        </div>
+        <div class="row">
+          <label class="fld"><span>验收人签名 <b class="req">*</b></span>
+            <input type="text" id="rawSigners" autocomplete="off" placeholder="两人用顿号分开">
+          </label>
+          <label class="fld"><span>备注</span><input type="text" id="rawRemark" autocomplete="off" placeholder="例：12.11卸"></label>
+        </div>
+        <div class="row">
+          <label class="fld" style="flex:1 1 100%"><span>扎带号</span>
+            <input type="text" id="rawTies" autocomplete="off" placeholder="多个用逗号分开，例：SG0094297,SG0092221">
+          </label>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="btnRawAdd" type="button">加入本日台账</button>
+          <button class="btn btn-ghost" id="btnRawReset" type="button">清空</button>
+          <span class="spacer"></span>
+          <span class="hint" id="rawEditHint"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h2>本日已录</h2><span class="spacer"></span><span class="hint" id="rawCount"></span></div>
+      <div class="card-bd tight"><div id="rawList"></div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 3. 交接班 ============ -->
+<section class="panel" id="panel-shift" role="tabpanel" aria-labelledby="tab-shift">
+  <div class="wrap">
+
+    <div class="seg" id="shiftSeg">
+      <button type="button" role="tab" id="segbtn-home" aria-selected="true">本班交接</button>
+      <button type="button" role="tab" id="segbtn-ledger" aria-selected="false">交接台账</button>
+      <button type="button" role="tab" id="segbtn-check" aria-selected="false">检查</button>
+    </div>
+
+    <!-- 本班 -->
+    <div id="sub-home">
+      <div id="prevBox"></div>
+
+      <div class="card">
+        <div class="card-hd"><h2>填本班这一份</h2><span class="spacer"></span><span class="hint" id="fillHint"></span></div>
+        <div class="card-bd">
+          <div class="row">
+            <label class="fld"><span>班次日期</span><input type="date" id="sfDate"></label>
+            <label class="fld"><span>班次</span>
+              <select id="sfType">
+                <option value="白班">白班 08:00—17:30</option>
+                <option value="值班">值班 17:30—次日08:00</option>
+              </select>
+            </label>
+          </div>
+          <label class="fld"><span>交接时间</span><input type="time" id="sfTime"></label>
+
+          <label class="fld" style="margin-bottom:12px">
+            <span>交接班记事 <b class="req">*</b></span>
+            <textarea id="sfContent" rows="6" placeholder="例：本班设备运行正常。2号取样机皮带跑偏已调整。料场东侧待卸车3辆，明早8点前卸完。3号车废钢有混掺，已拍照留证待处理。"></textarea>
+          </label>
+
+          <div class="row">
+            <label class="fld" style="flex:1 1 100%"><span>本班验收员 <b class="req">*</b></span>
+              <input type="text" id="sfFrom" list="nameList" autocomplete="off" placeholder="只填本班的人。白班填两名，用顿号分开，例：张三、李四">
+            </label>
+          </div>
+          <p class="note" style="margin:0 0 10px">只填本班的人，<b>不用填下一班是谁</b>。下一班登录后点「我已接班」，系统自动记上他的名字，链条就接上了。<br>一个班只填一份：上班时在「上一班交给你」点确认，下班时填这一份。</p>
+
+          <div class="actions">
+            <button class="btn btn-primary" type="button" id="btnSave">提交本班交接</button>
+            <button class="btn btn-ghost" type="button" id="btnReset">清空重填</button>
+            <span class="spacer"></span>
+            <span class="hint" id="editHint" style="font-size:12px;color:var(--ink-3)"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><h2>最近三天</h2><span class="hint">有没有断档一眼看出来</span></div>
+        <div class="card-bd"><div id="recentBox"></div></div>
+      </div>
+    </div>
+
+    <!-- 台账 -->
+    <div id="sub-ledger" style="display:none">
+      <div class="card">
+        <div class="card-hd"><h2>交接台账</h2><span class="spacer"></span><span class="hint" id="ledgerCount"></span></div>
+        <div class="card-bd">
+          <div class="row">
+            <label class="fld"><span>从</span><input type="date" id="lgFrom"></label>
+            <label class="fld"><span>到</span><input type="date" id="lgTo"></label>
+          </div>
+          <div class="scroll-x"><div id="ledgerBox"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 检查 -->
+    <div id="sub-check" style="display:none">
+      <div class="card">
+        <div class="card-hd"><h2>七项检查</h2><span class="spacer"></span><span class="hint" id="checkCount"></span></div>
+        <div class="card-bd">
+          <p class="note" style="margin-bottom:10px">查七项：<b>漏交接、未确认接班、签名缺失、自交自接</b>（严重）；<b>内容过简、交接时间异常、交接链条断裂</b>（提示）。<br>链条断裂 = 白班被谁点了「我已接班」，那个人就该是当晚值班登记的本班人员；对不上说明中间漏了一手。这条只有系统查得出来，翻本子看不出来。</p>
+          <button class="btn btn-primary" type="button" id="btnCheck">检查最近 7 天</button>
+          <div class="scroll-x" style="margin-top:12px"><div id="checkBox"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 4. 设置与导出 ============ -->
+<section class="panel" id="panel-set" role="tabpanel" aria-labelledby="tab-set">
+  <div class="wrap">
+
+    <div class="card">
+      <div class="card-hd"><h2>导出 Excel</h2><span class="hint">格式与原表一致，可直接打印</span></div>
+      <div class="card-bd">
+
+        <div class="set-row">
+          <div class="lbl"><b>厂内加工筛分记录表</b><span>选一天，当天没做的料型自动不出现</span></div>
+          <input type="date" id="exMillDate">
+          <button class="btn btn-sm btn-primary" id="btnExMill" type="button">导出</button>
+        </div>
+
+        <div class="set-row">
+          <div class="lbl"><b>原辅材料验收登记台账</b><span>选一天，导出当天全部条目</span></div>
+          <input type="date" id="exRawDate">
+          <button class="btn btn-sm btn-primary" id="btnExRaw" type="button">导出</button>
+        </div>
+
+        <div class="set-row">
+          <div class="lbl"><b>交接班台账</b><span>按日期区间导出</span></div>
+          <input type="date" id="exShFrom">
+          <input type="date" id="exShTo">
+          <button class="btn btn-sm btn-primary" id="btnExShift" type="button">导出</button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h2>本班人员</h2><span class="hint">填一次，签名自动带出</span></div>
+      <div class="card-bd">
+        <label class="fld"><span>白班验收员</span>
+          <input type="text" id="crewDay" autocomplete="off" placeholder="两人，用顿号分开，例：牛佳佳、姬银平">
+        </label>
+        <label class="fld"><span>值班验收员</span>
+          <input type="text" id="crewNight" autocomplete="off" placeholder="两人，用顿号分开">
+        </label>
+        <button class="btn btn-primary" id="btnCrewSave" type="button">保存</button>
+        <p class="note" style="margin-top:10px">保存后，填表时验收人签名会自动带出本班两人，不用每次手打。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h2>系统</h2></div>
+      <div class="card-bd">
+        <div class="set-row">
+          <div class="lbl"><b>当前账号</b><span id="setWho">—</span></div>
+          <button class="btn btn-sm btn-ghost" id="btnLogout2" type="button">退出登录</button>
+        </div>
+        <div class="set-row">
+          <div class="lbl"><b>云端数据表</b><span id="setDb">检查中…</span></div>
+          <button class="btn btn-sm" id="btnShowSql" type="button">查看建表 SQL</button>
+        </div>
+        <div id="sqlBox" style="display:none">
+          <p class="note" style="margin-bottom:6px">点一下文本框会自动全选，Ctrl+C 复制，粘到 Supabase 的 <b>SQL Editor</b> 里点 Run。</p>
+          <textarea id="sqlTa" readonly spellcheck="false"></textarea>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 底部导航 ============ -->
+<nav class="tabbar" role="tablist" aria-label="主板块">
+  <div class="inner">
+    <button type="button" role="tab" id="tab-mill" aria-controls="panel-mill" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h12"/><circle cx="19" cy="18" r="2.2"/></svg>
+      <span>厂内加工</span>
+    </button>
+    <button type="button" role="tab" id="tab-raw" aria-controls="panel-raw" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8.5 9.5v10"/></svg>
+      <span>原辅料</span>
+    </button>
+    <button type="button" role="tab" id="tab-shift" aria-controls="panel-shift" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 8.5h9l-2.6-2.6M16.5 15.5h-9l2.6 2.6"/></svg>
+      <span>交接班</span>
+    </button>
+    <button type="button" role="tab" id="tab-set" aria-controls="panel-set" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.2a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4z"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1.03 1.56V21a2 2 0 11-4 0v-.09A1.7 1.7 0 008.4 19.4a1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.04 15a1.7 1.7 0 00-1.56-1.03H2.4a2 2 0 110-4h.09A1.7 1.7 0 004.04 9a1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 008.4 4.6h.08A1.7 1.7 0 009.5 3.04V2.9a2 2 0 114 0v.09a1.7 1.7 0 001.03 1.56 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9v.08a1.7 1.7 0 001.56 1.03h.14a2 2 0 110 4h-.09A1.7 1.7 0 0019.4 15z"/></svg>
+      <span>设置导出</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ============ datalist ============ -->
+<datalist id="goodsList"></datalist>
+<datalist id="supplierList"></datalist>
+<datalist id="nameList"></datalist>
+<datalist id="resultList"></datalist>
+<datalist id="timeList">
+  <option value="上午"></option>
+  <option value="下午"></option>
+  <option value="夜间"></option>
+</datalist>
+
+<!-- ============ 登录 ============ -->
+<div class="auth" id="authBox">
+  <div class="auth-card">
+    <h2>验收班无纸化办公系统</h2>
+    <p class="sub">沙钢集团安阳永兴特钢有限公司 · 技术质量处验收班</p>
+    <label class="fld"><span>邮箱</span><input type="email" id="aEmail" autocomplete="username" placeholder="name@example.com"></label>
+    <label class="fld"><span>密码</span><input type="password" id="aPwd" autocomplete="current-password" placeholder="登录密码"></label>
+    <div class="auth-msg" id="authMsg"></div>
+    <button class="btn btn-primary btn-block" id="btnLogin" type="button">登录</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var CLOUD_BASE = "https://gniwmbfpntgqguubxwwj.supabase.co";
+  var CLOUD_KEY = "sb_publishable_a5C8NQ3_cnk5PPvU7P25Uw_IoCVsxUf";
+  var T_HANDOVER = "shift_handovers";
+  var T_CHECK = "shift_checks";
+  var T_MILL = "mill_screen";
+  var T_RAW = "raw_accept";
+  var T_CREW = "crew_members";
+  var TK_A = "wp_tk_a_v1", TK_R = "wp_tk_r_v1", TK_WHO = "wp_who_v1", TK_CREW = "wp_crew_v1";
+
+  var cloud = { token: "", refresh: "", user: null, profile: null };
+  var shiftCache = [], checkCache = [], millCache = [], rawCache = [];
+  var crew = { day: "", night: "" };
+  var rawEditing = null;
+  var busy = false;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function nl2br(s) { return esc(s).replace(/\n/g, "<br>"); }
+
+  var toastTimer = null;
+  function toast(t) {
+    var el = $("toast");
+    el.textContent = t;
+    el.classList.add("is-on");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("is-on"); }, 2600);
+  }
+
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  /* ---------- 时间 ---------- */
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function ds(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayStr() { return ds(new Date()); }
+  function mmdd(s) { return String(s || "").slice(5); }
+  function mdDot(s) { var p = String(s || "").split("-"); return p.length === 3 ? (Number(p[1]) + "." + Number(p[2])) : String(s || ""); }
+
+  function curShift(now) {
+    now = now || new Date();
+    var m = now.getHours() * 60 + now.getMinutes();
+    if (m >= 480 && m < 1050) return { date: ds(now), type: "白班" };
+    if (m >= 1050) return { date: ds(now), type: "值班" };
+    var y = new Date(now.getTime() - 86400000);
+    return { date: ds(y), type: "值班" };
+  }
+  function prevShiftOf(cur) {
+    if (cur.type === "值班") return { date: cur.date, type: "白班" };
+    var p = cur.date.split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    d.setDate(d.getDate() - 1);
+    return { date: ds(d), type: "值班" };
+  }
+  function shiftEndAt(dateStr, type) {
+    var p = String(dateStr || "").split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
+    if (type === "白班") { d.setHours(17, 30, 0, 0); }
+    else { d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); }
+    return d;
+  }
+  function shiftStartAt(dateStr, type) {
+    var p = String(dateStr || "").split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
+    if (type === "白班") { d.setHours(8, 0, 0, 0); }
+    else { d.setHours(17, 30, 0, 0); }
+    return d;
+  }
+  function nextDayStr(dateStr) {
+    var p = String(dateStr || "").split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    d.setDate(d.getDate() + 1);
+    return ds(d);
+  }
+  function keyOf(dateStr, type) { return String(dateStr) + "|" + String(type); }
+
+  /* ---------- 名字 ---------- */
+  function splitNames(s) {
+    var a = String(s || "").split(/[、,，\/／;；\s]+/);
+    var out = [];
+    for (var i = 0; i < a.length; i++) { var t = a[i].trim(); if (t) out.push(t); }
+    return out;
+  }
+  function hasName(list, one) {
+    if (!one) return false;
+    var a = splitNames(list);
+    for (var i = 0; i < a.length; i++) if (a[i] === one) return true;
+    return false;
+  }
+
+  /* ---------- 数字 ---------- */
+  function num(v) {
+    var s = String(v == null ? "" : v).replace(/[,\s，]/g, "");
+    if (!s) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+  function fmt2(n) {
+    if (n == null || !isFinite(n)) return "—";
+    return (Math.round(n * 100) / 100).toFixed(2);
+  }
+  function fmtW(n) {
+    if (n == null || !isFinite(n)) return "";
+    var r = Math.round(n * 100) / 100;
+    return String(r);
+  }
+
+  /* ---------- 请求 ---------- */
+  function api(path, opt) {
+    opt = opt || {};
+    var headers = { "apikey": CLOUD_KEY, "Content-Type": "application/json" };
+    if (cloud.token) headers["Authorization"] = "Bearer " + cloud.token;
+    if (opt.prefer) headers["Prefer"] = opt.prefer;
+    var init = { method: opt.method || "GET", headers: headers };
+    if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
+    var ctl = null, timer = null;
+    try {
+      if (typeof AbortController === "function") {
+        ctl = new AbortController();
+        init.signal = ctl.signal;
+        timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, opt.timeout || 20000);
+      }
+    } catch (e) { ctl = null; }
+    function done() { if (timer) { clearTimeout(timer); timer = null; } }
+    return fetch(CLOUD_BASE + path, init).then(function (r) {
+      done();
+      return r.text().then(function (txt) {
+        var data = null;
+        if (txt) { try { data = JSON.parse(txt); } catch (e) { data = txt; } }
+        if (!r.ok) {
+          var m = (data && (data.message || data.error_description || data.msg || data.error)) || ("HTTP " + r.status);
+          var err = new Error(String(m));
+          err.status = r.status;
+          err.data = data;
+          throw err;
+        }
+        return data;
+      });
+    }).catch(function (e) {
+      done();
+      if (e && (e.name === "AbortError" || e.code === 20)) {
+        var te = new Error("网络超时"); te.timeout = true; throw te;
+      }
+      if (e && e.name === "TypeError" && !e.status) {
+        var ne = new Error("网络不通"); ne.network = true; throw ne;
+      }
+      throw e;
+    });
+  }
+
+  function friendlyErr(e) {
+    if (!e) return "未知错误";
+    if (e.timeout) return "网络超时，检查一下网";
+    if (e.network) return "网络不通，检查一下网";
+    var msg = String(e.message || "");
+    if (/PGRST205|42P01|Could not find the table|does not exist/i.test(msg)) {
+      return "云端还没建表，去「设置导出 → 查看建表 SQL」跑一下";
+    }
+    if (/Invalid login credentials/i.test(msg)) return "邮箱或密码不正确";
+    if (/duplicate key|23505/i.test(msg)) return "这条已经存在了，改一下再存";
+    if (e.status === 401) return "登录已过期，重新登录一下";
+    if (e.status === 403) return "没有权限";
+    return msg || ("HTTP " + e.status);
+  }
+
+  function withRefresh(fn) {
+    return fn().catch(function (e) {
+      if (e && e.status === 401 && cloud.refresh) return doRefresh().then(fn);
+      throw e;
+    });
+  }
+
+  function isNoTable(e) {
+    var code = e && e.data && (e.data.code || e.data.error_code);
+    var msg = String((e && e.message) || "");
+    return code === "PGRST205" || code === "42P01" || /Could not find the table|does not exist/i.test(msg);
+  }
+
+  /* ---------- 认证 ---------- */
+  function doRefresh() {
+    if (!cloud.refresh) return Promise.reject(new Error("会话已过期"));
+    return api("/auth/v1/token?grant_type=refresh_token", {
+      method: "POST", body: { refresh_token: cloud.refresh }
+    }).then(function (d) {
+      cloud.token = d.access_token;
+      cloud.refresh = d.refresh_token || cloud.refresh;
+      cloud.user = d.user || cloud.user;
+      lsSet(TK_A, cloud.token); lsSet(TK_R, cloud.refresh);
+      return loadProfile();
+    });
+  }
+
+  function authLogin(email, pwd) {
+    return api("/auth/v1/token?grant_type=password", {
+      method: "POST", body: { email: email, password: pwd }
+    }).then(function (d) {
+      cloud.token = d.access_token;
+      cloud.refresh = d.refresh_token || "";
+      cloud.user = d.user;
+      lsSet(TK_A, cloud.token); lsSet(TK_R, cloud.refresh);
+      return loadProfile();
+    });
+  }
+
+  function loadProfile() {
+    var uid = cloud.user && cloud.user.id;
+    if (!uid) return Promise.reject(new Error("用户信息缺失"));
+    return api("/rest/v1/users?select=id,email,name,role,approved&id=eq." + encodeURIComponent(uid))
+      .then(function (rows) {
+        if (rows && rows.length) {
+          cloud.profile = rows[0];
+        } else {
+          var meta = cloud.user.user_metadata || {};
+          cloud.profile = {
+            id: uid, email: cloud.user.email || "",
+            name: meta.name || (cloud.user.email || "").split("@")[0],
+            role: "user", approved: true
+          };
+        }
+        if (cloud.profile.approved === false) throw new Error("账号还没审批，找管理员通过一下");
+        lsSet(TK_WHO, JSON.stringify({ user: cloud.user, profile: cloud.profile }));
+        return cloud.profile;
+      });
+  }
+
+  function myName() { return (cloud.profile && cloud.profile.name) || ""; }
+
+  function showAuth(msg) {
+    $("authBox").classList.add("is-on");
+    $("authMsg").textContent = msg || "";
+    $("authMsg").className = "auth-msg";
+  }
+  function hideAuth() { $("authBox").classList.remove("is-on"); }
+
+  function doLogin() {
+    var em = String($("aEmail").value || "").trim();
+    var pw = String($("aPwd").value || "");
+    var m = $("authMsg");
+    if (!em || !pw) { m.className = "auth-msg"; m.textContent = "请填写邮箱和密码"; return; }
+    m.className = "auth-msg"; m.textContent = "登录中…";
+    $("btnLogin").disabled = true;
+    authLogin(em, pw).then(function () {
+      m.className = "auth-msg is-ok"; m.textContent = "登录成功";
+      hideAuth();
+      enterApp();
+    }).catch(function (e) {
+      m.className = "auth-msg";
+      m.textContent = "登录失败：" + friendlyErr(e);
+    }).then(function () { $("btnLogin").disabled = false; });
+  }
+
+  function doLogout() {
+    cloud.token = ""; cloud.refresh = ""; cloud.user = null; cloud.profile = null;
+    lsSet(TK_A, ""); lsSet(TK_R, ""); lsSet(TK_WHO, "");
+    $("whoName").textContent = "—";
+    shiftCache = []; checkCache = []; millCache = []; rawCache = [];
+    showAuth("");
+    toast("已退出");
+  }
+
+  /* ---------- 主板块切换 ---------- */
+  var TABS = ["mill", "raw", "shift", "set"];
+  function switchTab(k) {
+    for (var i = 0; i < TABS.length; i++) {
+      var on = TABS[i] === k;
+      $("tab-" + TABS[i]).setAttribute("aria-selected", on ? "true" : "false");
+      $("panel-" + TABS[i]).classList.toggle("is-on", on);
+    }
+    window.scrollTo(0, 0);
+    if (k === "mill") loadMill();
+    if (k === "raw") loadRaw();
+    if (k === "shift") loadShift();
+  }
+
+  function switchSub(k) {
+    var keys = ["home", "ledger", "check"];
+    for (var i = 0; i < keys.length; i++) {
+      var on = keys[i] === k;
+      $("segbtn-" + keys[i]).setAttribute("aria-selected", on ? "true" : "false");
+      $("sub-" + keys[i]).style.display = on ? "" : "none";
+    }
+  }
+
+  function enterApp() {
+    $("whoName").textContent = myName() || "—";
+    $("setWho").textContent = (myName() || "—") + (cloud.profile && cloud.profile.email ? " · " + cloud.profile.email : "");
+    var c = curShift();
+    if (!$("sfDate").value) {
+      $("sfDate").value = c.date;
+      $("sfType").value = c.type;
+      var n = new Date();
+      $("sfTime").value = pad(n.getHours()) + ":" + pad(n.getMinutes());
+    }
+    if (!$("millDate").value) $("millDate").value = todayStr();
+    if (!$("rawDate").value) $("rawDate").value = todayStr();
+    if (!$("exMillDate").value) $("exMillDate").value = todayStr();
+    if (!$("exRawDate").value) $("exRawDate").value = todayStr();
+    if (!$("lgFrom").value) {
+      var t = new Date(); t.setDate(t.getDate() - 13);
+      $("lgFrom").value = ds(t);
+      $("lgTo").value = ds(new Date());
+    }
+    if (!$("exShFrom").value) {
+      var t2 = new Date(); t2.setDate(t2.getDate() - 6);
+      $("exShFrom").value = ds(t2);
+      $("exShTo").value = ds(new Date());
+    }
+    loadCrew();
+    switchTab("mill");
+    checkDb();
+  }
+
+  function boot() {
+    cloud.token = lsGet(TK_A, "");
+    cloud.refresh = lsGet(TK_R, "");
+    var who = null;
+    try { who = JSON.parse(lsGet(TK_WHO, "null")); } catch (e) { who = null; }
+    if (who) { cloud.user = who.user || null; cloud.profile = who.profile || null; }
+    if (!cloud.token && !cloud.refresh) { showAuth(""); return; }
+    var restore = cloud.token
+      ? loadProfile().catch(function (e) {
+          if (e && e.status === 401 && cloud.refresh) return doRefresh();
+          throw e;
+        })
+      : doRefresh();
+    restore.then(function () {
+      hideAuth();
+      enterApp();
+    }).catch(function () {
+      cloud.token = ""; cloud.refresh = ""; cloud.user = null; cloud.profile = null;
+      lsSet(TK_A, ""); lsSet(TK_R, ""); lsSet(TK_WHO, "");
+      showAuth("登录已过期，请重新登录");
+    });
+  }
+
+  /* ================= 厂内加工筛分 ================= */
+  var MILL_GOODS = [
+    { key: "铁精粉", std: "粒度要求：<7MM，筛上物≤10%", kind: "up", limit: 10, needCars: true },
+    { key: "废钢渣磁选铁粉加工", std: "粒度要求：<7MM，筛上物≤10%", kind: "up", limit: 10, needCars: false },
+    { key: "污泥球", std: "粒度要求：20-60MM，筛下物≤20%", kind: "down", limit: 20, needCars: true }
+  ];
+
+  function millDef(goods) {
+    for (var i = 0; i < MILL_GOODS.length; i++) if (MILL_GOODS[i].key === goods) return MILL_GOODS[i];
+    return null;
+  }
+  function millRatio(total, screen) {
+    var t = num(total), s = num(screen);
+    if (t == null || s == null || t <= 0) return null;
+    return s / t * 100;
+  }
+  function millVerdict(def, ratio) {
+    if (ratio == null) return { ok: null, text: "待输入" };
+    return ratio <= def.limit ? { ok: true, text: "合格" } : { ok: false, text: "超标" };
+  }
+
+  function renderMillBoxes() {
+    var h = "";
+    for (var i = 0; i < MILL_GOODS.length; i++) {
+      var g = MILL_GOODS[i];
+      var kindTxt = g.kind === "up" ? "筛上物重量" : "筛下物重量";
+      h += "<div class='goods-box' data-goods='" + esc(g.key) + "'>" +
+        "<div class='goods-hd'>" +
+        "<span class='name'>" + esc(g.key) + "</span>" +
+        "<span class='std'>" + esc(g.std) + "</span>" +
+        "<span class='spacer'></span>" +
+        "<label class='sw'><input type='checkbox' data-f='filled' checked> 本日有</label>" +
+        "</div>" +
+        "<div class='goods-bd'>" +
+        "<div class='row'>" +
+        (g.needCars
+          ? "<label class='fld'><span>车号</span><input type='text' data-f='cars' autocomplete='off' placeholder='多个用空格分开'></label>"
+          : "<label class='fld'><span>车号 <span class='opt'>（此项不填）</span></span><input type='text' data-f='cars' autocomplete='off' readonly placeholder='本料型不记车号'></label>") +
+        "<label class='fld'><span>取样时间</span><input type='text' data-f='sample_time' autocomplete='off' placeholder='例：12.3白班 17:21'></label>" +
+        "</div>" +
+        "<label class='fld'><span>取样人员</span><input type='text' data-f='samplers' autocomplete='off' placeholder='参与取样的人，用顿号分开'></label>" +
+        "<div class='row'>" +
+        "<label class='fld'><span>筛分样品总重量 <span class='opt'>(kg)</span></span><input type='number' step='0.01' inputmode='decimal' data-f='total_weight' placeholder='0.00'></label>" +
+        "<label class='fld'><span>" + kindTxt + " <span class='opt'>(kg)</span></span><input type='number' step='0.01' inputmode='decimal' data-f='screen_weight' placeholder='0.00'></label>" +
+        "</div>" +
+        "<div class='calc' data-calc>" +
+        "<span>" + (g.kind === "up" ? "筛上物" : "筛下物") + "比例</span>" +
+        "<b data-ratio>—</b>" +
+        "<span class='verdict' data-verdict><span class='badge idle'>待输入</span></span>" +
+        "</div>" +
+        "<label class='fld' style='margin-bottom:0'><span>备注 / 扎带号</span><input type='text' data-f='remark' autocomplete='off' placeholder='例：SG0075826 SG0075827'></label>" +
+        "</div></div>";
+    }
+    $("millBox").innerHTML = h;
+
+    var boxes = $("millBox").querySelectorAll(".goods-box");
+    for (var j = 0; j < boxes.length; j++) bindMillBox(boxes[j]);
+  }
+
+  function bindMillBox(box) {
+    var g = millDef(box.getAttribute("data-goods"));
+    var fill = box.querySelector("[data-f='filled']");
+    var tw = box.querySelector("[data-f='total_weight']");
+    var sw = box.querySelector("[data-f='screen_weight']");
+    function recalc() {
+      var r = millRatio(tw.value, sw.value);
+      var v = millVerdict(g, r);
+      box.querySelector("[data-ratio]").textContent = r == null ? "—" : fmt2(r) + "%";
+      var vd = box.querySelector("[data-verdict]");
+      vd.innerHTML = "<span class='badge " + (v.ok === null ? "idle" : (v.ok ? "ok" : "bad")) + "'>" + v.text + "</span>";
+    }
+    function applyFill() {
+      var on = fill.checked;
+      box.classList.toggle("is-off", !on);
+      var bd = box.querySelector(".goods-bd");
+      bd.style.display = on ? "" : "none";
+    }
+    tw.addEventListener("input", recalc);
+    sw.addEventListener("input", recalc);
+
+    // 只要往任意一个框里填了内容，就自动勾上「本日有」
+    var all = box.querySelectorAll("[data-f]");
+    for (var q = 0; q < all.length; q++) {
+      if (all[q].getAttribute("data-f") === "filled") continue;
+      all[q].addEventListener("input", function () {
+        if (!fill.checked) { fill.checked = true; applyFill(); }
+      });
+    }
+
+    fill.addEventListener("change", applyFill);
+    applyFill();
+    recalc();
+  }
+
+  function millBoxData(box) {
+    var o = { goods: box.getAttribute("data-goods") };
+    var fs = box.querySelectorAll("[data-f]");
+    for (var i = 0; i < fs.length; i++) {
+      var f = fs[i].getAttribute("data-f");
+      if (f === "filled") o.filled = fs[i].checked;
+      else o[f] = String(fs[i].value || "").trim();
+    }
+    return o;
+  }
+
+  function fillMillBoxes(rows) {
+    var map = {};
+    for (var i = 0; i < rows.length; i++) map[rows[i].goods] = rows[i];
+    var boxes = $("millBox").querySelectorAll(".goods-box");
+    for (var j = 0; j < boxes.length; j++) {
+      var box = boxes[j];
+      var gname = box.getAttribute("data-goods");
+      var r = map[gname];
+      var fill = box.querySelector("[data-f='filled']");
+      if (r) {
+        fill.checked = r.filled !== false;
+        box.querySelector("[data-f='cars']").value = r.cars || "";
+        box.querySelector("[data-f='sample_time']").value = r.sample_time || "";
+        box.querySelector("[data-f='samplers']").value = r.samplers || "";
+        box.querySelector("[data-f='total_weight']").value = r.total_weight == null ? "" : r.total_weight;
+        box.querySelector("[data-f='screen_weight']").value = r.screen_weight == null ? "" : r.screen_weight;
+        box.querySelector("[data-f='remark']").value = r.remark || "";
+      } else {
+        fill.checked = true;
+        var fs = box.querySelectorAll("[data-f]");
+        for (var k = 0; k < fs.length; k++) {
+          if (fs[k].getAttribute("data-f") === "filled") continue;
+          fs[k].value = "";
+        }
+      }
+      box.classList.toggle("is-off", !fill.checked);
+      box.querySelector(".goods-bd").style.display = fill.checked ? "" : "none";
+      var twv = box.querySelector("[data-f='total_weight']").value;
+      var swv = box.querySelector("[data-f='screen_weight']").value;
+      var rr = millRatio(twv, swv);
+      var vv = millVerdict(millDef(gname), rr);
+      box.querySelector("[data-ratio]").textContent = rr == null ? "—" : fmt2(rr) + "%";
+      box.querySelector("[data-verdict]").innerHTML =
+        "<span class='badge " + (vv.ok === null ? "idle" : (vv.ok ? "ok" : "bad")) + "'>" + vv.text + "</span>";
+    }
+  }
+
+  function apiMillList(dateStr) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_MILL + "?select=*&record_date=eq." + encodeURIComponent(dateStr) + "&order=goods");
+    });
+  }
+  function apiMillRange(days) {
+    var d = new Date(); d.setDate(d.getDate() - days);
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_MILL + "?select=*&record_date=gte." + ds(d) + "&order=record_date.desc,goods");
+    });
+  }
+  function apiMillUpsert(rows) {
+    if (!rows.length) return Promise.resolve(null);
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_MILL + "?on_conflict=id", {
+        method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows
+      });
+    });
+  }
+  function apiMillDel(ids) {
+    if (!ids.length) return Promise.resolve(null);
+    var q = ids.map(function (x) { return '"' + x + '"'; }).join(",");
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_MILL + "?id=in.(" + encodeURIComponent(q).replace(/%22/g, '"').replace(/%2C/g, ",") + ")", { method: "DELETE" });
+    });
+  }
+
+  function loadMill() {
+    var dateStr = $("millDate").value || todayStr();
+    if (!millCache.length || millCache._date !== dateStr) {
+      $("millHint").textContent = "加载中…";
+      apiMillList(dateStr).then(function (rows) {
+        millCache = rows || [];
+        millCache._date = dateStr;
+        fillMillBoxes(millCache);
+        $("millHint").textContent = millCache.length ? "本日已填 " + millCache.length + " 项" : "本日还没填";
+        return apiMillRange(7);
+      }).then(function (rows) {
+        paintMillRecent(rows || []);
+      }).catch(function (e) {
+        $("millHint").textContent = "";
+        if (isNoTable(e)) { $("setDb").textContent = "还没建表"; toast(friendlyErr(e)); }
+        else toast("读取失败：" + friendlyErr(e));
+      });
+    }
+  }
+
+  function paintMillRecent(rows) {
+    var byDate = {};
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!byDate[r.record_date]) byDate[r.record_date] = [];
+      byDate[r.record_date].push(r);
+    }
+    var dates = Object.keys(byDate).sort().reverse();
+    if (!dates.length) {
+      $("millRecent").innerHTML = "<p class='empty'>最近 7 天还没有记录。</p>";
+      $("millRecentHint").textContent = "";
+      return;
+    }
+    var h = "<table class='tb'><tr><th>日期</th><th>料型</th><th>总重</th><th>筛上/下</th><th>比例</th><th>判定</th></tr>";
+    for (var d = 0; d < dates.length; d++) {
+      var list = byDate[dates[d]];
+      for (var k = 0; k < list.length; k++) {
+        var x = list[k];
+        var def = millDef(x.goods) || { kind: "up", limit: 10 };
+        var ratio = x.total_weight && x.screen_weight != null ? (Number(x.screen_weight) / Number(x.total_weight) * 100) : null;
+        var v = millVerdict(def, ratio);
+        h += "<tr>";
+        if (k === 0) h += "<td class='em' rowspan='" + list.length + "'>" + esc(mdDot(x.record_date)) + "</td>";
+        h += "<td class='em'>" + esc(x.goods) + "</td>";
+        h += "<td class='em'>" + esc(fmtW(x.total_weight)) + "</td>";
+        h += "<td class='em'>" + esc(fmtW(x.screen_weight)) + "</td>";
+        h += "<td class='em'>" + (ratio == null ? "—" : fmt2(ratio) + "%") + "</td>";
+        h += "<td>" + (v.ok === null ? "—" : "<span class='badge " + (v.ok ? "ok" : "bad") + "'>" + v.text + "</span>") + "</td>";
+        h += "</tr>";
+      }
+    }
+    h += "</table>";
+    $("millRecent").innerHTML = h;
+    $("millRecentHint").textContent = "最近 7 天";
+  }
+
+  function millHasAny(d) {
+    return !!(String(d.cars || "").trim() || String(d.sample_time || "").trim() ||
+      String(d.samplers || "").trim() || String(d.total_weight || "").trim() ||
+      String(d.screen_weight || "").trim() || String(d.remark || "").trim());
+  }
+
+  function saveMill() {
+    if (busy) return;
+    var dateStr = $("millDate").value || "";
+    if (!dateStr) { toast("先选筛分日期"); return; }
+    var boxes = $("millBox").querySelectorAll(".goods-box");
+    var toSave = [], toSkip = [], problems = [];
+    for (var i = 0; i < boxes.length; i++) {
+      var d = millBoxData(boxes[i]);
+      var def = millDef(d.goods);
+      if (!d.filled) { toSkip.push(d.goods); continue; }
+      if (!millHasAny(d)) { toSkip.push(d.goods); continue; }
+      if (!d.total_weight || !d.screen_weight) { problems.push(d.goods + " 缺重量"); continue; }
+      if (num(d.total_weight) == null || num(d.total_weight) <= 0) { problems.push(d.goods + " 总重量不对"); continue; }
+      if (num(d.screen_weight) == null) { problems.push(d.goods + " 筛上/下物重量不对"); continue; }
+      toSave.push(d);
+    }
+    if (problems.length) { toast(problems.join("；")); return; }
+    if (!toSave.length) { toast("至少填一个料型"); return; }
+
+    var oldMap = {};
+    for (var j = 0; j < millCache.length; j++) oldMap[millCache[j].goods] = millCache[j];
+
+    var rows = [], delIds = [];
+    for (var m = 0; m < toSave.length; m++) {
+      var x = toSave[m];
+      var old = oldMap[x.goods];
+      rows.push({
+        id: old ? old.id : "ms" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        record_date: dateStr,
+        goods: x.goods,
+        std_req: (millDef(x.goods) || {}).std || "",
+        cars: x.cars || "",
+        sample_time: x.sample_time || "",
+        samplers: x.samplers || "",
+        total_weight: num(x.total_weight),
+        screen_weight: num(x.screen_weight),
+        screen_kind: (millDef(x.goods) || {}).kind || "up",
+        remark: x.remark || "",
+        filled: true,
+        created_by: myName()
+      });
+    }
+    for (var s = 0; s < toSkip.length; s++) {
+      if (oldMap[toSkip[s]]) delIds.push(oldMap[toSkip[s]].id);
+    }
+
+    var btn = $("btnMillSave");
+    btn.disabled = true;
+    busy = true;
+    apiMillUpsert(rows).then(function () {
+      return apiMillDel(delIds);
+    }).then(function () {
+      btn.disabled = false; busy = false;
+      millCache = [];
+      toast("已保存 " + mdDot(dateStr) + " 的筛分记录");
+      loadMill();
+    }).catch(function (e) {
+      btn.disabled = false; busy = false;
+      if (isNoTable(e)) toast(friendlyErr(e));
+      else toast("保存失败：" + friendlyErr(e));
+    });
+  }
+
+  /* ================= 原辅材料验收台账 ================= */
+  var RAW_GOODS = [
+    "高碳锰铁", "锰硅合金", "炼钢自产灰", "(轧花自制)普通增氧硅钙线",
+    "碳化稻壳", "普通增碳剂", "小圆坯中碳保护渣YTB-150-180-2",
+    "硅铁", "萤石", "轻烧白云石", "活性石灰", "烧结矿", "膨润土"
+  ];
+  var RAW_SUPPLIERS = [
+    "化德县蒙誉铁合金有限公司", "安阳市恒信达冶金耐材有限公司", "石灰车间",
+    "江苏沙钢荣盛工程技术有限公司", "江西金瑞粮油实业有限公司",
+    "淮安东晨贸易有限公司", "洛阳科丰新材料股份有限公司"
+  ];
+  var RAW_RESULTS = ["筛上筛下合格", "筛下合格", "筛上合格", "已取样", "/"];
+
+  function fillDatalist(id, arr) {
+    var el = $(id);
+    if (!el) return;
+    var seen = {}, out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var v = String(arr[i] || "").trim();
+      if (v && !seen[v]) { seen[v] = 1; out.push(v); }
+    }
+    el.innerHTML = out.map(function (v) { return "<option value='" + esc(v) + "'></option>"; }).join("");
+  }
+
+  function buildDatalists() {
+    var g = RAW_GOODS.slice(), s = RAW_SUPPLIERS.slice(), n = [], r = RAW_RESULTS.slice();
+    for (var i = 0; i < rawCache.length; i++) {
+      if (rawCache[i].goods) g.push(rawCache[i].goods);
+      if (rawCache[i].supplier) s.push(rawCache[i].supplier);
+      if (rawCache[i].result) r.push(rawCache[i].result);
+    }
+    var me = myName();
+    if (me) n.push(me);
+    var ca = splitNames(crew.day).concat(splitNames(crew.night));
+    for (var j = 0; j < ca.length; j++) n.push(ca[j]);
+    for (var k = 0; k < shiftCache.length; k++) {
+      var arr = splitNames(shiftCache[k].from);
+      for (var m = 0; m < arr.length; m++) n.push(arr[m]);
+    }
+    fillDatalist("goodsList", g);
+    fillDatalist("supplierList", s);
+    fillDatalist("resultList", r);
+    fillDatalist("nameList", n);
+  }
+
+  function defaultSigners() {
+    var c = curShift();
+    var v = c.type === "白班" ? crew.day : crew.night;
+    if (!v) v = crew.day || crew.night || "";
+    if (!v) v = myName();
+    return v;
+  }
+
+  function apiRawList(dateStr) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_RAW + "?select=*&record_date=eq." + encodeURIComponent(dateStr) + "&order=sort_no,created_at");
+    });
+  }
+  function apiRawUpsert(row) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_RAW + "?on_conflict=id", {
+        method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: [row]
+      });
+    });
+  }
+  function apiRawDel(id) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_RAW + "?id=eq." + encodeURIComponent(id), { method: "DELETE" });
+    });
+  }
+
+  function loadRaw() {
+    var dateStr = $("rawDate").value || todayStr();
+    if (!rawCache.length || rawCache._date !== dateStr) {
+      $("rawHint").textContent = "加载中…";
+      apiRawList(dateStr).then(function (rows) {
+        rawCache = rows || [];
+        rawCache._date = dateStr;
+        buildDatalists();
+        paintRawList();
+        $("rawHint").textContent = rawCache.length ? "本日 " + rawCache.length + " 条" : "本日还没录";
+      }).catch(function (e) {
+        $("rawHint").textContent = "";
+        if (isNoTable(e)) { $("setDb").textContent = "还没建表"; toast(friendlyErr(e)); }
+        else toast("读取失败：" + friendlyErr(e));
+      });
+    } else {
+      paintRawList();
+    }
+  }
+
+  function paintRawList() {
+    var box = $("rawList");
+    if (!rawCache.length) {
+      box.innerHTML = "<p class='empty'>本日还没有验收记录。<br>上面填好一条，点「加入本日台账」。</p>";
+      $("rawCount").textContent = "";
+      return;
+    }
+    var h = "";
+    for (var i = 0; i < rawCache.length; i++) {
+      var r = rawCache[i];
+      h += "<div class='item' data-id='" + esc(r.id) + "'>";
+      h += "<div class='item-hd'><span class='no'>" + (i + 1) + "</span><span class='g'>" + nl2br(r.goods || "—") + "</span><span class='spacer'></span>" +
+           "<span class='hint'>" + esc(r.accept_time || "") + "</span></div>";
+      h += "<div class='item-bd'>";
+      if (r.supplier) h += "<span class='kv'><i>厂家</i>" + esc(r.supplier) + "</span>";
+      if (r.cars) h += "<span class='kv'><i>车号</i>" + esc(r.cars) + "</span>";
+      if (r.signers) h += "<span class='kv'><i>验收人</i>" + esc(r.signers) + "</span>";
+      if (r.result) h += "<div style='margin-top:4px'><i style='font-style:normal;color:var(--ink-3);font-size:12px;margin-right:3px'>结果</i>" + esc(r.result) + "</div>";
+      if (r.remark) h += "<span class='kv'><i>备注</i>" + esc(r.remark) + "</span>";
+      if (r.ties) h += "<div style='margin-top:4px'><i style='font-style:normal;color:var(--ink-3);font-size:12px;margin-right:3px'>扎带号</i>" + esc(r.ties) + "</div>";
+      h += "</div>";
+      h += "<div class='item-ft'>" +
+           "<button class='mini' type='button' data-edit='" + esc(r.id) + "'>修改</button>" +
+           "<button class='mini' type='button' data-del='" + esc(r.id) + "'>删除</button>" +
+           "</div>";
+      h += "</div>";
+    }
+    box.innerHTML = h;
+    $("rawCount").textContent = "共 " + rawCache.length + " 条";
+  }
+
+  function rawForm() {
+    return {
+      goods: String($("rawGoods").value || "").trim(),
+      supplier: String($("rawSupplier").value || "").trim(),
+      cars: String($("rawCars").value || "").trim(),
+      accept_time: String($("rawTime").value || "").trim(),
+      result: String($("rawResult").value || "").trim(),
+      signers: String($("rawSigners").value || "").trim(),
+      remark: String($("rawRemark").value || "").trim(),
+      ties: String($("rawTies").value || "").trim()
+    };
+  }
+
+  function clearRawForm() {
+    var ids = ["rawGoods", "rawSupplier", "rawCars", "rawTime", "rawResult", "rawRemark", "rawTies"];
+    for (var i = 0; i < ids.length; i++) $(ids[i]).value = "";
+    $("rawSigners").value = defaultSigners();
+    rawEditing = null;
+    $("rawEditHint").textContent = "";
+    $("btnRawAdd").textContent = "加入本日台账";
+  }
+
+  function addRaw() {
+    if (busy) return;
+    var dateStr = $("rawDate").value || "";
+    if (!dateStr) { toast("先选日期"); return; }
+    var f = rawForm();
+    if (!f.goods) { toast("填货物名称"); $("rawGoods").focus(); return; }
+    if (!f.signers) { toast("填验收人签名"); $("rawSigners").focus(); return; }
+
+    var maxSort = 0;
+    for (var i = 0; i < rawCache.length; i++) {
+      if (rawCache[i].id !== rawEditing && Number(rawCache[i].sort_no || 0) > maxSort) maxSort = Number(rawCache[i].sort_no || 0);
+    }
+    var row = {
+      id: rawEditing || ("ra" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+      record_date: dateStr,
+      goods: f.goods, supplier: f.supplier, cars: f.cars,
+      accept_time: f.accept_time, result: f.result, signers: f.signers,
+      remark: f.remark, ties: f.ties,
+      sort_no: rawEditing ? undefined : maxSort + 1,
+      created_by: myName()
+    };
+    if (rawEditing) {
+      for (var j = 0; j < rawCache.length; j++) {
+        if (rawCache[j].id === rawEditing) { row.sort_no = rawCache[j].sort_no; break; }
+      }
+    }
+
+    var btn = $("btnRawAdd");
+    btn.disabled = true; busy = true;
+    apiRawUpsert(row).then(function () {
+      btn.disabled = false; busy = false;
+      toast(rawEditing ? "已修改" : "已加入本日台账");
+      rawCache = [];
+      clearRawForm();
+      loadRaw();
+    }).catch(function (e) {
+      btn.disabled = false; busy = false;
+      if (isNoTable(e)) toast(friendlyErr(e));
+      else toast("保存失败：" + friendlyErr(e));
+    });
+  }
+
+  function editRaw(id) {
+    var r = null;
+    for (var i = 0; i < rawCache.length; i++) if (rawCache[i].id === id) { r = rawCache[i]; break; }
+    if (!r) return;
+    $("rawGoods").value = r.goods || "";
+    $("rawSupplier").value = r.supplier || "";
+    $("rawCars").value = r.cars || "";
+    $("rawTime").value = r.accept_time || "";
+    $("rawResult").value = r.result || "";
+    $("rawSigners").value = r.signers || "";
+    $("rawRemark").value = r.remark || "";
+    $("rawTies").value = r.ties || "";
+    rawEditing = id;
+    $("rawEditHint").textContent = "正在改第 " + (rawCache.indexOf(r) + 1) + " 条";
+    $("btnRawAdd").textContent = "保存修改";
+    window.scrollTo(0, 0);
+  }
+
+  function delRaw(id) {
+    var r = null;
+    for (var i = 0; i < rawCache.length; i++) if (rawCache[i].id === id) { r = rawCache[i]; break; }
+    if (!r) return;
+    if (!confirm("删除这一条？\n" + (r.goods || "") + (r.cars ? "  " + r.cars : ""))) return;
+    apiRawDel(id).then(function () {
+      toast("已删除");
+      rawCache = [];
+      loadRaw();
+    }).catch(function (e) { toast("删除失败：" + friendlyErr(e)); });
+  }
+
+  /* ================= 交接班 ================= */
+  function fromRow(r) {
+    return {
+      id: r.id,
+      date: r.shift_date || "",
+      type: r.shift_type || "",
+      content: r.content || "",
+      from: r.handover_person || "",
+      to: r.receiver_person || "",
+      time: r.handover_time || "",
+      receiveAt: r.receive_at || "",
+      receiveBy: r.receive_by || "",
+      createdBy: r.created_by || "",
+      at: r.created_at || ""
+    };
+  }
+
+  function apiShiftList() {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_HANDOVER + "?select=*&order=shift_date.desc,shift_type.desc&limit=3000");
+    });
+  }
+  function apiShiftSave(rec) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_HANDOVER + "?on_conflict=shift_date,shift_type", {
+        method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
+        body: [{
+          id: rec.id,
+          user_id: (cloud.user && cloud.user.id) || null,
+          shift_date: rec.date,
+          shift_type: rec.type,
+          content: rec.content,
+          handover_person: rec.from,
+          handover_time: rec.time,
+          created_by: rec.createdBy
+        }]
+      });
+    });
+  }
+  function apiShiftReceive(id, who) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_HANDOVER + "?id=eq." + encodeURIComponent(id), {
+        method: "PATCH", prefer: "return=minimal",
+        body: { receive_at: new Date().toISOString(), receive_by: who }
+      });
+    });
+  }
+  function apiShiftDel(id) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_HANDOVER + "?id=eq." + encodeURIComponent(id), { method: "DELETE" });
+    });
+  }
+  function apiCheckList() {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_CHECK + "?select=*&order=shift_date.desc,shift_type.desc&limit=3000");
+    });
+  }
+  function apiCheckSave(rows) {
+    if (!rows || !rows.length) return Promise.resolve(null);
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_CHECK + "?on_conflict=shift_date,shift_type,item", {
+        method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows
+      });
+    });
+  }
+  function apiCheckPatch(id, patch) {
+    return withRefresh(function () {
+      return api("/rest/v1/" + T_CHECK + "?id=eq." + encodeURIComponent(id), {
+        method: "PATCH", prefer: "return=minimal", body: patch
+      });
+    });
+  }
+
+  function loadShift() {
+    if (shiftCache.length && shiftCache._fresh) { paintPrev(); paintRecent(); paintLedger(); return; }
+    apiShiftList().then(function (rows) {
+      shiftCache = (rows || []).map(fromRow);
+      shiftCache._fresh = true;
+      paintPrev();
+      paintRecent();
+      paintLedger();
+      buildDatalists();
+    }).catch(function (e) {
+      if (isNoTable(e)) $("setDb").textContent = "还没建表";
+      else toast("读取交接记录失败：" + friendlyErr(e));
+    });
+  }
+
+  function findRec(dateStr, type) {
+    for (var i = 0; i < shiftCache.length; i++) {
+      if (shiftCache[i].date === dateStr && shiftCache[i].type === type) return shiftCache[i];
+    }
+    return null;
+  }
+
+  /* ---------- 弹层 ---------- */
+  function openModal(title, sub, bodyHtml, okText, onOk) {
+    var box = $("modalBox");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "modal";
+      box.id = "modalBox";
+      box.innerHTML = "<div class='modal-card'><h2 id='modalTitle'></h2><p class='sub' id='modalSub'></p>" +
+        "<div id='modalBody'></div>" +
+        "<div class='actions'><button class='btn btn-ghost' type='button' id='modalCancel'>取消</button>" +
+        "<button class='btn btn-primary' type='button' id='modalOk'>确认</button></div></div>";
+      document.body.appendChild(box);
+      box.querySelector("#modalCancel").addEventListener("click", function () { box.classList.remove("is-on"); });
+    }
+    $("modalTitle").textContent = title || "";
+    $("modalSub").innerHTML = sub || "";
+    $("modalBody").innerHTML = bodyHtml || "";
+    $("modalOk").textContent = okText || "确认";
+    $("modalOk").onclick = function () {
+      if (onOk && onOk() === false) return;
+      box.classList.remove("is-on");
+    };
+    box.classList.add("is-on");
+  }
+
+  /* ---------- 上一班 ---------- */
+  function paintPrev() {
+    var c = curShift();
+    var p = prevShiftOf(c);
+    var rec = findRec(p.date, p.type);
+    var box = $("prevBox");
+    var label = p.date + " " + p.type;
+
+    if (!rec) {
+      box.innerHTML =
+        "<div class='card prev prev-empty'>" +
+        "<div class='card-hd'><h2>上一班交给你</h2><span class='spacer'></span><span class='hint'>" + esc(label) + "</span></div>" +
+        "<div class='card-bd'><p class='note'>上一班还没填交接记录。要是交接完了，点下面的「直接确认接班」记一笔。</p>" +
+        "<div class='actions'><button class='btn btn-ok btn-sm' type='button' id='btnReceiveNoRec'>直接确认接班</button></div></div></div>";
+      var b0 = $("btnReceiveNoRec");
+      if (b0) b0.addEventListener("click", function () {
+        openModal("确认接班", "上一班没填记录，只记一笔接班确认。", recvFormHtml(c.type), "确认接班", function () {
+          return submitReceive(null, c.type);
+        });
+      });
+      return;
+    }
+
+    var received = !!rec.receiveAt;
+    var stamp = received
+      ? "<span class='stamp ok'>✓ " + esc(rec.receiveBy || "已确认") + " · " + esc(fmtAt(rec.receiveAt)) + "</span>"
+      : "<span class='stamp wait'>等你确认接班</span>";
+
+    box.innerHTML =
+      "<div class='card prev'>" +
+      "<div class='card-hd'><h2>上一班交给你</h2><span class='spacer'></span><span class='hint'>" + esc(label) + "</span></div>" +
+      "<div class='card-bd'>" +
+      "<div class='prev-body'>" + esc(rec.content) + "</div>" +
+      "<div class='prev-meta'>" +
+      "<span>本班验收员 <b>" + esc(rec.from || "—") + "</b></span>" +
+      "<span>交接时间 <b>" + esc(rec.time || "—") + "</b></span>" +
+      "</div>" +
+      "<div class='actions'>" + stamp +
+      (received ? "" : "<span class='spacer'></span><button class='btn btn-ok btn-sm' type='button' id='btnReceive'>我已接班</button>") +
+      "</div></div></div>";
+
+    if (!received) {
+      var b = $("btnReceive");
+      if (b) b.addEventListener("click", function () { doReceive(rec); });
+    }
+  }
+
+  function recvFormHtml(type) {
+    var def = type === "白班" ? crew.day : crew.night;
+    if (!def) def = crew.day || crew.night || "";
+    var names = splitNames(def);
+    var me = myName();
+    var n1 = me || names[0] || "";
+    var n2 = "";
+    for (var i = 0; i < names.length; i++) if (names[i] !== n1) { n2 = names[i]; break; }
+    return "<label class='fld'><span>接班人 1</span><input type='text' id='recvN1' value='" + esc(n1) + "'></label>" +
+           "<label class='fld'><span>接班人 2 <span class='opt'>（一起接班的同伴）</span></span><input type='text' id='recvN2' value='" + esc(n2) + "' placeholder='另一位同事的名字'></label>" +
+           "<p class='note'>你们是两人一组，两个人的名字都写上，台账上就是两个人的签名。</p>";
+  }
+
+  function submitReceive(rec, type) {
+    var a = String($("recvN1").value || "").trim();
+    var b = String($("recvN2").value || "").trim();
+    var arr = [];
+    if (a) arr.push(a);
+    if (b && b !== a) arr.push(b);
+    if (!arr.length) { toast("至少写一个名字"); return false; }
+    var who = arr.join("、");
+    var id = rec ? rec.id : null;
+    if (!id) {
+      // 上一班没记录：只记本地提示，不建记录
+      toast("已记下你接班（" + who + "）。等上一班补填后再确认一次。");
+      return true;
+    }
+    apiShiftReceive(id, who).then(function () {
+      toast("接班已确认：" + who);
+      shiftCache._fresh = false;
+      loadShift();
+    }).catch(function (e) { toast("确认失败：" + friendlyErr(e)); });
+    return true;
+  }
+
+  function doReceive(rec) {
+    var me = myName();
+    if (!me) { toast("读取不到你的名字，重新登录一下"); return; }
+    if (rec.receiveBy) {
+      openModal("改接班确认", "这条已经由「" + esc(rec.receiveBy) + "」确认过了，要改成你们吗？", recvFormHtml(rec.type), "改成我们", function () {
+        return submitReceive(rec, rec.type);
+      });
+      return;
+    }
+    openModal("确认接班", esc(rec.date + " " + rec.type) + " 这份交接，由你们接下来。", recvFormHtml(rec.type), "确认接班", function () {
+      return submitReceive(rec, rec.type);
+    });
+  }
+
+  function fmtAt(s) {
+    var t = String(s || "").replace("T", " ");
+    if (t.length >= 16) return t.slice(5, 16);
+    return t;
+  }
+
+  /* ---------- 最近三天 ---------- */
+  function paintRecent() {
+    var now = new Date();
+    var rows = [];
+    var seen = {};
+    var start = new Date(now.getTime());
+    start.setHours(0, 0, 0, 0);
+    var list = [];
+    for (var i = 2; i >= 0; i--) {
+      var d = new Date(start.getTime() - i * 86400000);
+      list.push({ date: ds(d), type: "白班" });
+      list.push({ date: ds(d), type: "值班" });
+    }
+    for (var k = 0; k < list.length; k++) {
+      var it = list[k];
+      if (seen[keyOf(it.date, it.type)]) continue;
+      seen[keyOf(it.date, it.type)] = 1;
+      var rec = findRec(it.date, it.type);
+      var overdue = now.getTime() > shiftEndAt(it.date, it.type).getTime() + 2 * 3600000;
+      var st = "未到交班时间", cls = "idle";
+      if (rec) {
+        if (rec.receiveAt) { st = "已交已接"; cls = "ok"; }
+        else { st = "已交，未确认接班"; cls = "wait"; }
+      } else if (overdue) { st = "缺记录"; cls = "bad"; }
+      rows.push({ date: it.date, type: it.type, rec: rec, st: st, cls: cls });
+    }
+
+    var h = "<div class='scroll-x'><table class='tb'><tr><th>班次</th><th>状态</th><th>本班验收员</th></tr>";
+    for (var r = 0; r < rows.length; r++) {
+      var x = rows[r];
+      h += "<tr>";
+      h += "<td class='em'>" + esc(mmdd(x.date)) + " " + esc(x.type) + "</td>";
+      h += "<td><span class='badge " + x.cls + "'>" + esc(x.st) + "</span></td>";
+      h += "<td class='em'>" + (x.rec ? esc(x.rec.from || "—") : "—") + "</td>";
+      h += "</tr>";
+    }
+    h += "</table></div>";
+    $("recentBox").innerHTML = h;
+  }
+
+  /* ---------- 台账 ---------- */
+  function shiftFiltered() {
+    var f = $("lgFrom").value || "";
+    var t = $("lgTo").value || "";
+    return shiftCache.filter(function (r) {
+      if (f && r.date < f) return false;
+      if (t && r.date > t) return false;
+      return true;
+    });
+  }
+
+  function paintLedger() {
+    var box = $("ledgerBox");
+    var list = shiftFiltered();
+    $("ledgerCount").textContent = list.length ? "共 " + list.length + " 条" : "";
+    if (!list.length) {
+      box.innerHTML = "<p class='empty'>这个日期段还没有交接记录。</p>";
+      return;
+    }
+    var h = "<table class='tb'><tr><th>班次</th><th>交接班记事</th><th>本班验收员</th><th>交接时间</th><th>接班确认人</th><th></th></tr>";
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      h += "<tr>";
+      h += "<td class='em'>" + esc(mmdd(r.date)) + "<br>" + esc(r.type) + "</td>";
+      h += "<td class='tx'>" + esc(r.content || "") + "</td>";
+      h += "<td class='em'>" + esc(r.from || "—") + "</td>";
+      h += "<td class='em'>" + esc(r.time || "—") + "</td>";
+      h += "<td class='em'>" + (r.receiveAt ? "✓ " + esc(r.receiveBy || "") : "<span style='color:var(--warn)'>待确认</span>") + "</td>";
+      h += "<td><button class='mini' type='button' data-edit='" + esc(r.id) + "'>修改</button>" +
+           "<button class='mini' type='button' data-del='" + esc(r.id) + "'>删除</button></td>";
+      h += "</tr>";
+    }
+    h += "</table>";
+    box.innerHTML = h;
+  }
+
+  /* ---------- 本班填表 ---------- */
+  function syncForm() {
+    var dateStr = $("sfDate").value;
+    var type = $("sfType").value;
+    var hit = findRec(dateStr, type);
+    var hint = $("fillHint");
+    if (hit) {
+      hint.textContent = "这一班已经填过了，下面是已填内容";
+      if (!$("sfContent").value) $("sfContent").value = hit.content;
+      $("sfFrom").value = hit.from || myName();
+      $("sfTime").value = hit.time || $("sfTime").value;
+    } else {
+      hint.textContent = "本班还没填报";
+      if (!$("sfFrom").value) {
+        var def = type === "白班" ? crew.day : crew.night;
+        $("sfFrom").value = def || myName();
+      }
+    }
+  }
+
+  function doSaveShift() {
+    if (busy) return;
+    var dateStr = String($("sfDate").value || "").trim();
+    var type = String($("sfType").value || "").trim();
+    var content = String($("sfContent").value || "").trim();
+    var from = String($("sfFrom").value || "").trim();
+    var time = String($("sfTime").value || "").trim();
+
+    if (!dateStr) { toast("先选班次日期"); return; }
+    if (!type) { toast("先选班次"); return; }
+    if (!content) { toast("交接班记事不能空"); $("sfContent").focus(); return; }
+    if (!from) { toast("填本班验收员"); $("sfFrom").focus(); return; }
+    if (type === "白班" && splitNames(from).length < 2) {
+      if (!confirm("白班一般两名验收员，现在只填了「" + from + "」。确认按一人提交？")) { $("sfFrom").focus(); return; }
+    }
+
+    var old = findRec(dateStr, type);
+    if (old && !confirm("「" + dateStr + " " + type + "」已经填过了，要覆盖吗？")) return;
+
+    var now = new Date();
+    var rec = {
+      id: old ? old.id : "sh" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      date: dateStr, type: type, content: content, from: from,
+      time: time || (pad(now.getHours()) + ":" + pad(now.getMinutes())),
+      createdBy: myName()
+    };
+
+    var btn = $("btnSave");
+    btn.disabled = true; busy = true;
+    apiShiftSave(rec).then(function () {
+      btn.disabled = false; busy = false;
+      toast("已提交 " + mmdd(dateStr) + " " + type + "，下一班登录就能看到");
+      $("sfContent").value = "";
+      shiftCache._fresh = false;
+      loadShift();
+    }).catch(function (e) {
+      btn.disabled = false; busy = false;
+      if (isNoTable(e)) toast(friendlyErr(e));
+      else toast("提交失败：" + friendlyErr(e));
+    });
+  }
+
+  function loadForEdit(id) {
+    var r = null;
+    for (var i = 0; i < shiftCache.length; i++) if (shiftCache[i].id === id) { r = shiftCache[i]; break; }
+    if (!r) return;
+    $("sfDate").value = r.date;
+    $("sfType").value = r.type;
+    $("sfContent").value = r.content;
+    $("sfFrom").value = r.from;
+    $("sfTime").value = r.time || "";
+    $("editHint").textContent = "正在修改 " + r.date + " " + r.type;
+    switchSub("home");
+    toast("已载入，改完点「提交本班交接」");
+    window.scrollTo(0, 0);
+  }
+
+  function delShift(id) {
+    var r = null;
+    for (var i = 0; i < shiftCache.length; i++) if (shiftCache[i].id === id) { r = shiftCache[i]; break; }
+    if (!r) return;
+    if (!confirm("删除 " + r.date + " " + r.type + " 的交接记录？")) return;
+    apiShiftDel(id).then(function () {
+      toast("已删除");
+      shiftCache._fresh = false;
+      loadShift();
+    }).catch(function (e) { toast("删除失败：" + friendlyErr(e)); });
+  }
+
+  /* ================= 七项检查 ================= */
+  function expectedDays(days) {
+    var out = [];
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    for (var i = days - 1; i >= 0; i--) {
+      var d = new Date(t.getTime() - i * 86400000);
+      var s = ds(d);
+      out.push({ date: s, type: "白班" });
+      out.push({ date: s, type: "值班" });
+    }
+    return out;
+  }
+
+  function firstMissing(listStr, namesStr) {
+    var arr = splitNames(namesStr);
+    for (var i = 0; i < arr.length; i++) if (!hasName(listStr, arr[i])) return arr[i];
+    return null;
+  }
+
+  function runCheck(days) {
+    var map = {};
+    for (var i = 0; i < shiftCache.length; i++) map[keyOf(shiftCache[i].date, shiftCache[i].type)] = shiftCache[i];
+    var exp = expectedDays(days);
+    var out = [];
+    var now = new Date();
+
+    function add(date, type, item, level, issue) {
+      out.push({ date: date, type: type, item: item, level: level, issue: issue });
+    }
+
+    for (var k = 0; k < exp.length; k++) {
+      var e = exp[k];
+      var rec = map[keyOf(e.date, e.type)];
+      var end = shiftEndAt(e.date, e.type);
+      var start = shiftStartAt(e.date, e.type);
+      var lateH = Math.floor((now.getTime() - end.getTime()) / 3600000);
+      var afterStartH = Math.floor((now.getTime() - start.getTime()) / 3600000);
+
+      if (!rec) {
+        if (lateH >= 2) add(e.date, e.type, "漏交接", "严重", "本班次没有交接记录，已超过应交时间 " + lateH + " 小时");
+        continue;
+      }
+
+      var plain = String(rec.content || "").replace(/\s/g, "");
+      if (plain.length < 10) add(e.date, e.type, "内容过简", "提示", "交接记事只有 " + plain.length + " 个字，交代不清");
+
+      if (!rec.from) {
+        add(e.date, e.type, "签名缺失", "严重", "本班验收员未填写");
+      } else if (rec.receiveBy && hasName(rec.from, rec.receiveBy)) {
+        add(e.date, e.type, "自交自接", "严重", "接班确认人和本班验收员是同一人（" + rec.receiveBy + "）");
+      }
+
+      if (!rec.receiveAt && afterStartH >= 2) {
+        add(e.date, e.type, "未确认接班", "严重",
+          "下一班已经上班 " + afterStartH + " 小时，还没人点「我已接班」");
+      }
+
+      var tm = String(rec.time || "");
+      if (/^\d{1,2}:\d{2}$/.test(tm)) {
+        var pp = tm.split(":");
+        var mins = Number(pp[0]) * 60 + Number(pp[1]);
+        if (e.type === "白班") {
+          if (mins < 1020 || mins > 1140) add(e.date, e.type, "交接时间异常", "提示", "白班交接时间 " + tm + "，正常应在 17:00—19:00");
+        } else {
+          if (mins >= 540 && mins <= 1020) add(e.date, e.type, "交接时间异常", "提示", "值班交接时间 " + tm + "，应在 17:30 之后或次日 09:00 之前");
+        }
+      }
+    }
+
+    for (var j = 0; j < exp.length; j++) {
+      var d0 = exp[j];
+      if (d0.type !== "白班") continue;
+      var dayRec = map[keyOf(d0.date, "白班")];
+      var nightRec = map[keyOf(d0.date, "值班")];
+      var nextRec = map[keyOf(nextDayStr(d0.date), "白班")];
+      if (dayRec && nightRec && dayRec.receiveBy && nightRec.from) {
+        var bad1 = firstMissing(nightRec.from, dayRec.receiveBy);
+        if (bad1) {
+          add(d0.date, "白班", "交接链条断裂", "提示",
+            "白班是「" + dayRec.receiveBy + "」点的接班确认，但当晚值班登记的本班人员是「" + nightRec.from + "」，「" + bad1 + "」对不上，中间可能漏了一手");
+        }
+      }
+      if (nightRec && nextRec && nightRec.receiveBy && nextRec.from) {
+        var bad2 = firstMissing(nextRec.from, nightRec.receiveBy);
+        if (bad2) {
+          add(d0.date, "值班", "交接链条断裂", "提示",
+            "值班是「" + nightRec.receiveBy + "」点的接班确认，但次日白班登记的本班人员是「" + nextRec.from + "」，「" + bad2 + "」对不上，中间可能漏了一手");
+        }
+      }
+    }
+    return out;
+  }
+
+  function doCheck() {
+    if (busy) return;
+    var btn = $("btnCheck");
+    btn.disabled = true; busy = true;
+    apiShiftList().then(function (rows) {
+      shiftCache = (rows || []).map(fromRow);
+      shiftCache._fresh = true;
+      var iss = runCheck(7);
+      if (!iss.length) {
+        btn.disabled = false; busy = false;
+        $("checkCount").textContent = "";
+        $("checkBox").innerHTML = "<p class='note is-ok'>最近 7 天交接齐全，没查出问题。</p>";
+        toast("最近 7 天交接齐全");
+        return null;
+      }
+      var today = todayStr();
+      var me = myName();
+      var rowsToSave = iss.map(function (x) {
+        return {
+          id: "sc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          user_id: (cloud.user && cloud.user.id) || null,
+          check_date: today,
+          shift_date: x.date,
+          shift_type: x.type,
+          check_type: "自动",
+          item: x.item,
+          level: x.level,
+          issue: x.issue,
+          rectify_status: "待整改",
+          checker: me,
+          created_by: me
+        };
+      });
+      return apiCheckList().then(function (exist) {
+        var have = {};
+        (exist || []).forEach(function (x) { have[x.shift_date + "|" + x.shift_type + "|" + x.item] = true; });
+        var fresh = rowsToSave.filter(function (x) {
+          return !have[x.shift_date + "|" + x.shift_type + "|" + x.item];
+        });
+        return apiCheckSave(fresh);
+      }).then(function () {
+        return apiCheckList();
+      }).then(function (list) {
+        btn.disabled = false; busy = false;
+        checkCache = Array.isArray(list) ? list : [];
+        paintChecks();
+        toast("查出 " + iss.length + " 条问题");
+      });
+    }).catch(function (e) {
+      btn.disabled = false; busy = false;
+      if (isNoTable(e)) toast(friendlyErr(e));
+      else toast("检查失败：" + friendlyErr(e));
+    });
+  }
+
+  function paintChecks() {
+    var box = $("checkBox");
+    var list = checkCache.slice();
+    var pend = 0;
+    for (var q = 0; q < list.length; q++) {
+      if ((list[q].rectify_status || "待整改") === "待整改") pend++;
+    }
+    $("checkCount").textContent = list.length ? "共 " + list.length + " 条，待整改 " + pend + " 条" : "";
+    if (!list.length) {
+      box.innerHTML = "<p class='empty'>还没有检查记录。点上面「检查最近 7 天」跑一次。</p>";
+      return;
+    }
+    var h = "<table class='tb'><tr><th>班次</th><th>检查项</th><th>等级</th><th>问题描述</th><th>整改</th><th></th></tr>";
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      var st = c.rectify_status || "待整改";
+      var lv = c.level === "严重" ? "bad" : "warn";
+      h += "<tr>";
+      h += "<td class='em'>" + esc(mmdd(c.shift_date)) + "<br>" + esc(c.shift_type) + "</td>";
+      h += "<td><b style='font-size:12.5px'>" + esc(c.item) + "</b></td>";
+      h += "<td><span class='badge " + lv + "'>" + esc(c.level || "提示") + "</span></td>";
+      h += "<td class='tx'>" + esc(c.issue || "") + "</td>";
+      h += "<td class='em'>" + esc(st) +
+        (c.rectify_note ? "<br><span style='color:var(--ink-3)'>" + esc(c.rectify_note) + "</span>" : "") + "</td>";
+      h += "<td>";
+      if (st !== "已整改") h += "<button class='mini' type='button' data-fix='" + esc(c.id) + "'>已整改</button>";
+      if (st !== "无需整改") h += "<button class='mini' type='button' data-skip='" + esc(c.id) + "'>无需</button>";
+      h += "</td>";
+      h += "</tr>";
+    }
+    h += "</table>";
+    box.innerHTML = h;
+  }
+
+  function fixCheck(id) {
+    var note = prompt("整改情况（例：已补填完整、已向当事人核实并纠正）");
+    if (note === null) return;
+    note = String(note).trim();
+    if (!note) { toast("写一句整改情况再提交"); return; }
+    apiCheckPatch(id, { rectify_status: "已整改", rectify_note: note }).then(function () {
+      toast("已标记整改");
+      for (var i = 0; i < checkCache.length; i++) {
+        if (checkCache[i].id === id) {
+          checkCache[i].rectify_status = "已整改";
+          checkCache[i].rectify_note = note;
+        }
+      }
+      paintChecks();
+    }).catch(function (e) { toast("保存失败：" + friendlyErr(e)); });
+  }
+
+  function skipCheck(id) {
+    apiCheckPatch(id, { rectify_status: "无需整改" }).then(function () {
+      toast("已标记无需整改");
+      for (var i = 0; i < checkCache.length; i++) {
+        if (checkCache[i].id === id) checkCache[i].rectify_status = "无需整改";
+      }
+      paintChecks();
+    }).catch(function (e) { toast("保存失败：" + friendlyErr(e)); });
+  }
+
+  function loadChecks() {
+    apiCheckList().then(function (list) {
+      checkCache = Array.isArray(list) ? list : [];
+      paintChecks();
+    }).catch(function (e) {
+      if (!isNoTable(e)) toast("读取检查记录失败：" + friendlyErr(e));
+    });
+  }
+
+  /* ================= 本班人员 ================= */
+  function loadCrew() {
+    try {
+      var v = JSON.parse(lsGet(TK_CREW, "null"));
+      if (v) { crew.day = v.day || ""; crew.night = v.night || ""; }
+    } catch (e) {}
+    $("crewDay").value = crew.day;
+    $("crewNight").value = crew.night;
+    if (!crew.day && !crew.night) {
+      withRefresh(function () {
+        return api("/rest/v1/" + T_CREW + "?select=*");
+      }).then(function (rows) {
+        (rows || []).forEach(function (r) {
+          if (r.crew_key === "day") crew.day = r.members || "";
+          if (r.crew_key === "night") crew.night = r.members || "";
+        });
+        $("crewDay").value = crew.day;
+        $("crewNight").value = crew.night;
+        lsSet(TK_CREW, JSON.stringify(crew));
+        buildDatalists();
+      }).catch(function () {});
+    }
+  }
+
+  function saveCrew() {
+    crew.day = String($("crewDay").value || "").trim();
+    crew.night = String($("crewNight").value || "").trim();
+    lsSet(TK_CREW, JSON.stringify(crew));
+    var rows = [
+      { id: "crew_day", crew_key: "day", members: crew.day },
+      { id: "crew_night", crew_key: "night", members: crew.night }
+    ];
+    withRefresh(function () {
+      return api("/rest/v1/" + T_CREW + "?on_conflict=crew_key", {
+        method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows
+      });
+    }).then(function () {
+      toast("已保存，填表时自动带出");
+      buildDatalists();
+    }).catch(function () {
+      toast("已存到本机，云端没同步（可能还没建表）");
+    });
+  }
+
+  /* ================= 数据库状态 ================= */
+  function checkDb() {
+    var names = [T_MILL, T_RAW, T_HANDOVER];
+    var miss = [];
+    function one(i) {
+      if (i >= names.length) {
+        $("setDb").textContent = miss.length ? ("缺 " + miss.length + " 张表，点右边查看 SQL") : "已就绪（3 张表）";
+        return;
+      }
+      api("/rest/v1/" + names[i] + "?select=*&limit=1").then(function () {
+        one(i + 1);
+      }).catch(function (e) {
+        if (isNoTable(e)) miss.push(names[i]);
+        one(i + 1);
+      });
+    }
+    one(0);
+  }
+
+  /* ================= 导出真 xlsx（zip + OOXML） ================= */
+  var CRC_T = (function () {
+    var t = new Int32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c;
+    }
+    return t;
+  })();
+
+  function crc32(u8) {
+    var c = -1;
+    for (var i = 0; i < u8.length; i++) c = (c >>> 8) ^ CRC_T[(c ^ u8[i]) & 0xFF];
+    return (c ^ -1) >>> 0;
+  }
+
+  function utf8(s) {
+    if (typeof TextEncoder === "function") return new TextEncoder().encode(s);
+    var out = [], i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+      else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return new Uint8Array(out);
+  }
+
+  function zipStore(files, asBytes) {
+    var parts = [], cen = [], offset = 0, i;
+    for (i = 0; i < files.length; i++) {
+      var nameU8 = utf8(files[i].name);
+      var data = files[i].data;
+      var crc = crc32(data);
+
+      var lh = new Uint8Array(30 + nameU8.length);
+      var dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true);
+      dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true);
+      dv.setUint16(10, 0, true);
+      dv.setUint16(12, 0x21, true);
+      dv.setUint32(14, crc, true);
+      dv.setUint32(18, data.length, true);
+      dv.setUint32(22, data.length, true);
+      dv.setUint16(26, nameU8.length, true);
+      dv.setUint16(28, 0, true);
+      lh.set(nameU8, 30);
+      parts.push(lh, data);
+
+      var ch = new Uint8Array(46 + nameU8.length);
+      var cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0x21, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameU8.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameU8, 46);
+      cen.push(ch);
+
+      offset += lh.length + data.length;
+    }
+    var cenSize = 0;
+    for (i = 0; i < cen.length; i++) cenSize += cen[i].length;
+    var end = new Uint8Array(22);
+    var ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cenSize, true);
+    ev.setUint32(16, offset, true);
+    var all = parts.concat(cen, [end]);
+    if (asBytes) {
+      var total = 0, q;
+      for (q = 0; q < all.length; q++) total += all[q].length;
+      var out = new Uint8Array(total), pos = 0;
+      for (q = 0; q < all.length; q++) { out.set(all[q], pos); pos += all[q].length; }
+      return out;
+    }
+    return new Blob(all, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  function xesc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c];
+    });
+  }
+  function cEsc(s) { return xesc(s).replace(/\n/g, "&#10;"); }
+
+  function colName(n) {
+    var s = "";
+    while (n > 0) {
+      var m = (n - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  var X_CT = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+
+  var X_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+
+  var X_WB = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>';
+
+  var X_WBRELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+
+  var X_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="4">' +
+    '<font><sz val="10"/><name val="宋体"/><charset val="134"/></font>' +
+    '<font><b/><sz val="12"/><name val="宋体"/><charset val="134"/></font>' +
+    '<font><b/><sz val="16"/><name val="宋体"/><charset val="134"/></font>' +
+    '<font><b/><sz val="10"/><name val="宋体"/><charset val="134"/></font>' +
+    '</fonts>' +
+    '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+    '<borders count="2">' +
+    '<border><left/><right/><top/><bottom/><diagonal/></border>' +
+    '<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right>' +
+    '<top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>' +
+    '</borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="8">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '</cellXfs>' +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+    '</styleSheet>';
+
+  function sheetXml(sh) {
+    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    x += '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+    x += '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+    x += '<sheetFormatPr defaultRowHeight="18"/>';
+    if (sh.cols && sh.cols.length) {
+      x += '<cols>';
+      for (var c = 0; c < sh.cols.length; c++) {
+        x += '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + sh.cols[c] + '" customWidth="1"/>';
+      }
+      x += '</cols>';
+    }
+    x += '<sheetData>';
+    for (var r = 0; r < sh.rows.length; r++) {
+      var row = sh.rows[r];
+      x += '<row r="' + (r + 1) + '"' + (row.h ? ' ht="' + row.h + '" customHeight="1"' : '') + '>';
+      var cells = row.cells || [];
+      for (var k = 0; k < cells.length; k++) {
+        var cell = cells[k];
+        if (!cell) continue;
+        var ref = colName(k + 1) + (r + 1);
+        x += '<c r="' + ref + '" s="' + (cell.s || 0) + '" t="inlineStr"><is><t xml:space="preserve">' +
+          cEsc(cell.v) + '</t></is></c>';
+      }
+      x += '</row>';
+    }
+    x += '</sheetData>';
+    if (sh.merges && sh.merges.length) {
+      x += '<mergeCells count="' + sh.merges.length + '">';
+      for (var m = 0; m < sh.merges.length; m++) x += '<mergeCell ref="' + sh.merges[m] + '"/>';
+      x += '</mergeCells>';
+    }
+    x += '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.3" footer="0.3"/>';
+    x += '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>';
+    x += '</worksheet>';
+    return x;
+  }
+
+  function xlsxFiles(sh) {
+    return [
+      { name: "[Content_Types].xml", data: utf8(X_CT) },
+      { name: "_rels/.rels", data: utf8(X_RELS) },
+      { name: "xl/workbook.xml", data: utf8(X_WB) },
+      { name: "xl/_rels/workbook.xml.rels", data: utf8(X_WBRELS) },
+      { name: "xl/styles.xml", data: utf8(X_STYLES) },
+      { name: "xl/worksheets/sheet1.xml", data: utf8(sheetXml(sh)) }
+    ];
+  }
+
+  function saveXlsx(sh, filename) {
+    try {
+      var blob = zipStore(xlsxFiles(sh));
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = filename; a.style.display = "none";
+      document.body.appendChild(a); a.click();
+      setTimeout(function () {
+        try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {}
+      }, 1500);
+      toast("已导出 " + filename);
+    } catch (e) {
+      toast("导出失败，换个浏览器试试");
+    }
+  }
+
+  /* ---------- 厂内加工筛分记录表 ---------- */
+  function wrapItems(v) {
+    var t = String(v == null ? "" : v).trim();
+    if (!t) return "";
+    return t.split(/[\s,，、\/／;；]+/).filter(function (x) { return x; }).join("\n");
+  }
+
+  function millCellText(row, ci) {
+    var def = millDef(row.goods) || { kind: "up", limit: 10 };
+    var kindTxt = def.kind === "up" ? "筛上物" : "筛下物";
+    var ratio = (row.total_weight != null && row.screen_weight != null && Number(row.total_weight) > 0)
+      ? (Number(row.screen_weight) / Number(row.total_weight) * 100) : null;
+    switch (ci) {
+      case 0: return String(row.goods || "");
+      case 1: return String(row.std_req || def.std || "");
+      case 2: return wrapItems(row.cars);
+      case 3: return String(row.sample_time || "");
+      case 4: return wrapItems(row.samplers);
+      case 5: return row.total_weight == null ? "" : Number(row.total_weight).toFixed(2);
+      case 6: return row.screen_weight == null ? "" : Number(row.screen_weight).toFixed(2);
+      case 7: return ratio == null ? "" : (kindTxt + "：" + fmt2(ratio) + "%");
+      case 8: return String(row.remark || "");
+    }
+    return "";
+  }
+
+  function buildMillSheet(dateStr, rows) {
+    var sh = { cols: [10, 25, 18, 18, 15, 16, 17, 16, 19], rows: [], merges: [] };
+    sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
+    sh.merges.push("A1:I1");
+    sh.rows.push({ h: 36, cells: [{ v: "厂内加工筛分记录表（" + mdDot(dateStr) + "）", s: 2 }] });
+    sh.merges.push("A2:I2");
+
+    var heads = ["货物名称", "标准要求", "车号", "取样时间", "取样人员", "筛分样品总重量", "筛上（下）物重量", "判定结果", "备注"];
+    var hd = [];
+    for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 3 });
+    sh.rows.push({ h: 32, cells: hd });
+
+    // 只对「取样人员」列做相邻同值合并（同一批人取样时合成一格，和纸质表一致）
+    var span = [];
+    for (var r0 = 0; r0 < rows.length; r0++) span.push([1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    var MERGE_COLS = [4];
+    for (var mi = 0; mi < MERGE_COLS.length; mi++) {
+      var ci = MERGE_COLS[mi];
+      var i = 0;
+      while (i < rows.length) {
+        var base = millCellText(rows[i], ci);
+        if (!base) { i++; continue; }
+        var j = i + 1;
+        while (j < rows.length && millCellText(rows[j], ci) === base) j++;
+        if (j - i > 1) {
+          span[i][ci] = j - i;
+          for (var m = i + 1; m < j; m++) span[m][ci] = 0;
+        }
+        i = j;
+      }
+    }
+
+    for (var r = 0; r < rows.length; r++) {
+      var cells = [];
+      for (var c = 0; c < 9; c++) {
+        var sp = span[r][c];
+        if (sp === 0) { cells.push(null); continue; }
+        var align = (c === 0 || c === 5 || c === 6 || c === 7) ? 4 : 5;
+        cells.push({ v: millCellText(rows[r], c), s: align });
+        if (sp > 1) {
+          var top = r + 4, bot = top + sp - 1;
+          sh.merges.push(colName(c + 1) + top + ":" + colName(c + 1) + bot);
+        }
+      }
+      sh.rows.push({ h: 58, cells: cells });
+    }
+
+    var lastRow = sh.rows.length + 1;
+    sh.rows.push({ h: 30, cells: [{ v: "审核人：", s: 7 }, null, null, null,
+      { v: "填表人：" + (myName() || ""), s: 7 }] });
+    sh.merges.push("A" + lastRow + ":D" + lastRow);
+    sh.merges.push("E" + lastRow + ":I" + lastRow);
+    return sh;
+  }
+
+  function exportMill() {
+    var dateStr = $("exMillDate").value || todayStr();
+    var btn = $("btnExMill");
+    btn.disabled = true;
+    apiMillList(dateStr).then(function (rows) {
+      btn.disabled = false;
+      rows = (rows || []).filter(function (r) { return r.filled !== false; });
+      if (!rows.length) { toast(mdDot(dateStr) + " 还没有筛分记录"); return; }
+      var order = {};
+      for (var i = 0; i < MILL_GOODS.length; i++) order[MILL_GOODS[i].key] = i;
+      rows.sort(function (a, b) {
+        var x = order[a.goods] == null ? 99 : order[a.goods];
+        var y = order[b.goods] == null ? 99 : order[b.goods];
+        return x - y;
+      });
+      saveXlsx(buildMillSheet(dateStr, rows), "厂内加工筛分记录表_" + dateStr + ".xlsx");
+    }).catch(function (e) {
+      btn.disabled = false;
+      toast("导出失败：" + friendlyErr(e));
+    });
+  }
+
+  /* ---------- 原辅材料验收登记台帐 ---------- */
+  function buildRawSheet(dateStr, rows) {
+    var sh = { cols: [12, 20, 26, 21, 11, 28, 15, 10, 21], rows: [], merges: [] };
+    sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
+    sh.merges.push("A1:I1");
+    sh.rows.push({ h: 38, cells: [{ v: "原辅材料验收登记台帐", s: 2 }] });
+    sh.merges.push("A2:I2");
+
+    var p = String(dateStr || "").split("-");
+    var dateTxt = p.length === 3
+      ? (Number(p[0]) + " 年 " + Number(p[1]) + " 月 " + Number(p[2]) + " 日")
+      : "年    月    日";
+    sh.rows.push({ h: 24, cells: [{ v: dateTxt, s: 6 }, null, null, null, null,
+      { v: "编号：SGFX04.02.024-D", s: 7 }, null, null, null] });
+    sh.merges.push("A3:E3");
+    sh.merges.push("F3:I3");
+
+    var heads = ["日期", "货物名称", "供货厂家", "车号", "验收时间", "验收结果", "验收人签名", "备注", "扎带号"];
+    var hd = [];
+    for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 3 });
+    sh.rows.push({ h: 30, cells: hd });
+
+    for (var r = 0; r < rows.length; r++) {
+      var x = rows[r];
+      sh.rows.push({ h: 48, cells: [
+        { v: String(x.record_date || ""), s: 4 },
+        { v: String(x.goods || ""), s: 5 },
+        { v: String(x.supplier || ""), s: 5 },
+        { v: String(x.cars || ""), s: 5 },
+        { v: String(x.accept_time || ""), s: 4 },
+        { v: String(x.result || ""), s: 5 },
+        { v: String(x.signers || ""), s: 4 },
+        { v: String(x.remark || ""), s: 4 },
+        { v: String(x.ties || ""), s: 5 }
+      ] });
+    }
+    return sh;
+  }
+
+  function exportRaw() {
+    var dateStr = $("exRawDate").value || todayStr();
+    var btn = $("btnExRaw");
+    btn.disabled = true;
+    apiRawList(dateStr).then(function (rows) {
+      btn.disabled = false;
+      if (!rows || !rows.length) { toast(mdDot(dateStr) + " 还没有验收记录"); return; }
+      saveXlsx(buildRawSheet(dateStr, rows), "原辅材料验收登记台账_" + dateStr + ".xlsx");
+    }).catch(function (e) {
+      btn.disabled = false;
+      toast("导出失败：" + friendlyErr(e));
+    });
+  }
+
+  /* ---------- 交接班台账 ---------- */
+  function buildShiftSheet(from, to, rows) {
+    var sh = { cols: [6, 12, 8, 48, 16, 10, 16, 18], rows: [], merges: [] };
+    sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
+    sh.merges.push("A1:H1");
+    sh.rows.push({ h: 34, cells: [{ v: "验收班交接班记录台账", s: 2 }] });
+    sh.merges.push("A2:H2");
+    sh.rows.push({ h: 22, cells: [{ v: from + " 至 " + to, s: 6 }] });
+    sh.merges.push("A3:H3");
+
+    var heads = ["序号", "班次日期", "班次", "交接班记事", "本班验收员", "交接时间", "接班确认人", "接班确认时间"];
+    var hd = [];
+    for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 3 });
+    sh.rows.push({ h: 30, cells: hd });
+
+    for (var r = 0; r < rows.length; r++) {
+      var x = rows[r];
+      sh.rows.push({ h: 50, cells: [
+        { v: String(r + 1), s: 4 },
+        { v: String(x.date || ""), s: 4 },
+        { v: String(x.type || ""), s: 4 },
+        { v: String(x.content || ""), s: 5 },
+        { v: String(x.from || ""), s: 4 },
+        { v: String(x.time || ""), s: 4 },
+        { v: String(x.receiveBy || ""), s: 4 },
+        { v: String(x.receiveAt || "").replace("T", " ").slice(0, 16), s: 4 }
+      ] });
+    }
+    return sh;
+  }
+
+  function exportShift() {
+    var f = $("exShFrom").value || "";
+    var t = $("exShTo").value || "";
+    if (!f || !t) { toast("选一下日期区间"); return; }
+    if (f > t) { toast("开始日期不能晚于结束日期"); return; }
+    var btn = $("btnExShift");
+    btn.disabled = true;
+    apiShiftList().then(function (rows) {
+      btn.disabled = false;
+      var list = (rows || []).map(fromRow).filter(function (r) {
+        return r.date >= f && r.date <= t;
+      }).sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        return a.type === "白班" ? -1 : 1;
+      });
+      if (!list.length) { toast("这段时间还没有交接记录"); return; }
+      saveXlsx(buildShiftSheet(f, t, list), "交接班台账_" + f + "_" + t + ".xlsx");
+    }).catch(function (e) {
+      btn.disabled = false;
+      toast("导出失败：" + friendlyErr(e));
+    });
+  }
+
+  /* ================= 建表 SQL（供页面展示复制） ================= */
+  var SETUP_SQL = "-- ============================================================\n-- 验收班无纸化办公系统 · Supabase 建表脚本\n-- 在 Supabase 控制台 → SQL Editor 里整段粘贴，点 Run\n-- ============================================================\n\n-- ---------- 1. 厂内加工筛分记录 ----------\ncreate table if not exists mill_screen(\n  id text primary key,\n  record_date date not null,\n  goods text not null,\n  std_req text,\n  cars text,\n  sample_time text,\n  samplers text,\n  total_weight numeric,\n  screen_weight numeric,\n  screen_kind text,\n  remark text,\n  filled boolean default true,\n  created_by text,\n  updated_at timestamptz default now(),\n  created_at timestamptz default now()\n);\ncreate unique index if not exists mill_screen_uk on mill_screen(record_date, goods);\nalter table mill_screen enable row level security;\ndrop policy if exists mill_screen_r on mill_screen;\ndrop policy if exists mill_screen_w on mill_screen;\ndrop policy if exists mill_screen_u on mill_screen;\ndrop policy if exists mill_screen_d on mill_screen;\ncreate policy mill_screen_r on mill_screen for select using (auth.uid() is not null);\ncreate policy mill_screen_w on mill_screen for insert with check (auth.uid() is not null);\ncreate policy mill_screen_u on mill_screen for update using (auth.uid() is not null) with check (auth.uid() is not null);\ncreate policy mill_screen_d on mill_screen for delete using (auth.uid() is not null);\n\n-- ---------- 2. 原辅材料验收登记台账 ----------\ncreate table if not exists raw_accept(\n  id text primary key,\n  record_date date not null,\n  goods text,\n  supplier text,\n  cars text,\n  accept_time text,\n  result text,\n  signers text,\n  remark text,\n  ties text,\n  sort_no int default 0,\n  created_by text,\n  updated_at timestamptz default now(),\n  created_at timestamptz default now()\n);\ncreate index if not exists raw_accept_date on raw_accept(record_date, sort_no);\nalter table raw_accept enable row level security;\ndrop policy if exists raw_accept_r on raw_accept;\ndrop policy if exists raw_accept_w on raw_accept;\ndrop policy if exists raw_accept_u on raw_accept;\ndrop policy if exists raw_accept_d on raw_accept;\ncreate policy raw_accept_r on raw_accept for select using (auth.uid() is not null);\ncreate policy raw_accept_w on raw_accept for insert with check (auth.uid() is not null);\ncreate policy raw_accept_u on raw_accept for update using (auth.uid() is not null) with check (auth.uid() is not null);\ncreate policy raw_accept_d on raw_accept for delete using (auth.uid() is not null);\n\n-- ---------- 3. 本班人员设置（每组 2 人，用于自动带出签名） ----------\ncreate table if not exists crew_members(\n  id text primary key,\n  crew_key text not null,\n  members text,\n  updated_at timestamptz default now()\n);\ncreate unique index if not exists crew_members_uk on crew_members(crew_key);\nalter table crew_members enable row level security;\ndrop policy if exists crew_members_r on crew_members;\ndrop policy if exists crew_members_w on crew_members;\ndrop policy if exists crew_members_u on crew_members;\ncreate policy crew_members_r on crew_members for select using (auth.uid() is not null);\ncreate policy crew_members_w on crew_members for insert with check (auth.uid() is not null);\ncreate policy crew_members_u on crew_members for update using (auth.uid() is not null) with check (auth.uid() is not null);\n\n-- ---------- 4. 给脚本取数用的 RPC ----------\ncreate or replace function wpaper_fetch(p_key text, p_days int default 7)\nreturns jsonb language plpgsql security definer set search_path = public\nas $$\ndeclare\n  v jsonb;\nbegin\n  if p_key is distinct from 'shift_2026_gxys' then\n    raise exception 'forbidden';\n  end if;\n  select coalesce(jsonb_agg(to_jsonb(t) order by t.record_date, t.goods), '[]'::jsonb)\n    into v\n  from (\n    select record_date::text as record_date, goods, std_req, cars, sample_time,\n           samplers, total_weight, screen_weight, screen_kind, remark, filled,\n           created_by, created_at::text as created_at\n      from mill_screen\n     where record_date >= current_date - p_days\n  ) t;\n  return v;\nend;\n$$;\n\ngrant execute on function wpaper_fetch(text, int) to anon, authenticated;\n\n-- ---------- 5. 完工提示 ----------\nselect 'wpaper tables ready' as result;\n";
+
+  /* ================= 事件绑定 ================= */
+  function bindAll() {
+    var i;
+    for (i = 0; i < TABS.length; i++) {
+      (function (k) {
+        $("tab-" + k).addEventListener("click", function () { switchTab(k); });
+      })(TABS[i]);
+    }
+
+    var subs = ["home", "ledger", "check"];
+    for (i = 0; i < subs.length; i++) {
+      (function (k) {
+        $("segbtn-" + k).addEventListener("click", function () {
+          switchSub(k);
+          if (k === "check") loadChecks();
+        });
+      })(subs[i]);
+    }
+
+    /* --- 厂内加工 --- */
+    $("millDate").addEventListener("change", function () {
+      millCache = []; millCache._date = "";
+      loadMill();
+    });
+    $("btnMillSave").addEventListener("click", saveMill);
+
+    /* --- 原辅料 --- */
+    $("rawDate").addEventListener("change", function () {
+      rawCache = []; rawEditing = null;
+      loadRaw();
+    });
+    $("btnRawAdd").addEventListener("click", addRaw);
+    $("btnRawReset").addEventListener("click", function () { clearRawForm(); toast("已清空"); });
+    $("rawList").addEventListener("click", function (ev) {
+      var t = ev.target;
+      var e1 = t.getAttribute && t.getAttribute("data-edit");
+      var d1 = t.getAttribute && t.getAttribute("data-del");
+      if (e1) editRaw(e1);
+      else if (d1) delRaw(d1);
+    });
+
+    /* --- 交接班 --- */
+    $("btnSave").addEventListener("click", doSaveShift);
+    $("btnReset").addEventListener("click", function () {
+      $("sfContent").value = "";
+      $("sfFrom").value = "";
+      $("editHint").textContent = "";
+      syncForm();
+      toast("已清空，重新填");
+    });
+    $("sfDate").addEventListener("change", function () {
+      $("sfContent").value = ""; $("editHint").textContent = "";
+      syncForm();
+    });
+    $("sfType").addEventListener("change", function () {
+      $("sfContent").value = ""; $("editHint").textContent = "";
+      syncForm();
+    });
+    $("ledgerBox").addEventListener("click", function (ev) {
+      var t = ev.target;
+      var e2 = t.getAttribute && t.getAttribute("data-edit");
+      var d2 = t.getAttribute && t.getAttribute("data-del");
+      if (e2) loadForEdit(e2);
+      else if (d2) delShift(d2);
+    });
+    $("lgFrom").addEventListener("change", paintLedger);
+    $("lgTo").addEventListener("change", paintLedger);
+    $("btnCheck").addEventListener("click", doCheck);
+    $("checkBox").addEventListener("click", function (ev) {
+      var t = ev.target;
+      var f = t.getAttribute && t.getAttribute("data-fix");
+      var s = t.getAttribute && t.getAttribute("data-skip");
+      if (f) fixCheck(f);
+      else if (s) skipCheck(s);
+    });
+
+    /* --- 设置与导出 --- */
+    $("btnExMill").addEventListener("click", exportMill);
+    $("btnExRaw").addEventListener("click", exportRaw);
+    $("btnExShift").addEventListener("click", exportShift);
+    $("btnCrewSave").addEventListener("click", saveCrew);
+
+    $("btnShowSql").addEventListener("click", function () {
+      var box = $("sqlBox");
+      var on = box.style.display !== "none";
+      box.style.display = on ? "none" : "";
+      if (!on && $("sqlTa") && !$("sqlTa").value) $("sqlTa").value = SETUP_SQL;
+    });
+
+    $("btnLogout").addEventListener("click", function () {
+      if (confirm("退出登录？")) doLogout();
+    });
+    $("btnLogout2").addEventListener("click", function () {
+      if (confirm("退出登录？")) doLogout();
+    });
+
+    /* --- 登录 --- */
+    $("btnLogin").addEventListener("click", doLogin);
+    $("aPwd").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.keyCode === 13) doLogin();
+    });
+    $("aEmail").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.keyCode === 13) doLogin();
+    });
+  }
+
+  function initStatic() {
+    var t0 = todayStr();
+    var dates = ["millDate", "rawDate", "exMillDate", "exRawDate"];
+    for (var q = 0; q < dates.length; q++) {
+      var el = $(dates[q]);
+      if (el && !el.value) el.value = t0;
+    }
+    try { renderMillBoxes(); } catch (e) {}
+    try { buildDatalists(); } catch (e) {}
+    var cb = $("checkBox");
+    if (cb) cb.innerHTML = "<p class='empty'>点上面「检查最近 7 天」，系统自动比对最近两周的交接记录。</p>";
+  }
+
+  bindAll();
+  initStatic();
+  try {
+    boot();
+  } catch (e) {
+    try { showAuth("启动失败，刷新一下试试"); } catch (e2) {}
+  }
+})();
+
+</script>
+</body>
+</html>
