@@ -1,9 +1,63 @@
 -- ============================================================
 -- 验收班无纸化办公系统 · Supabase 建表脚本
 -- 在 Supabase 控制台 → SQL Editor 里整段粘贴，点 Run
+-- 全部语句可重复执行，跑几次都不会出错
 -- ============================================================
 
--- ---------- 1. 厂内加工筛分记录 ----------
+-- ---------- 0. 交接班记录（老系统也用这两张，缺了就补上） ----------
+create table if not exists shift_handovers(
+  id text primary key,
+  user_id uuid,
+  shift_date date not null,
+  shift_type text not null,
+  content text,
+  handover_person text,
+  receiver_person text,
+  handover_time text,
+  receive_at timestamptz,
+  receive_by text,
+  created_by text,
+  updated_at timestamptz default now(),
+  created_at timestamptz default now()
+);
+create unique index if not exists shift_handovers_uk on shift_handovers(shift_date, shift_type);
+alter table shift_handovers enable row level security;
+drop policy if exists shift_handovers_r on shift_handovers;
+drop policy if exists shift_handovers_w on shift_handovers;
+drop policy if exists shift_handovers_u on shift_handovers;
+drop policy if exists shift_handovers_d on shift_handovers;
+create policy shift_handovers_r on shift_handovers for select using (auth.uid() is not null);
+create policy shift_handovers_w on shift_handovers for insert with check (auth.uid() is not null);
+create policy shift_handovers_u on shift_handovers for update using (auth.uid() is not null) with check (auth.uid() is not null);
+create policy shift_handovers_d on shift_handovers for delete using (auth.uid() is not null);
+
+create table if not exists shift_checks(
+  id text primary key,
+  user_id uuid,
+  check_date date,
+  shift_date date,
+  shift_type text,
+  check_type text,
+  item text,
+  level text,
+  issue text,
+  rectify_status text default '待整改',
+  rectify_note text,
+  checker text,
+  created_by text,
+  created_at timestamptz default now()
+);
+create unique index if not exists shift_checks_uk on shift_checks(shift_date, shift_type, item);
+alter table shift_checks enable row level security;
+drop policy if exists shift_checks_r on shift_checks;
+drop policy if exists shift_checks_w on shift_checks;
+drop policy if exists shift_checks_u on shift_checks;
+drop policy if exists shift_checks_d on shift_checks;
+create policy shift_checks_r on shift_checks for select using (auth.uid() is not null);
+create policy shift_checks_w on shift_checks for insert with check (auth.uid() is not null);
+create policy shift_checks_u on shift_checks for update using (auth.uid() is not null) with check (auth.uid() is not null);
+create policy shift_checks_d on shift_checks for delete using (auth.uid() is not null);
+
 create table if not exists mill_screen(
   id text primary key,
   record_date date not null,
