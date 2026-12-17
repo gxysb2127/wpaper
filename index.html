@@ -2275,11 +2275,15 @@
 
   var X_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<fonts count="4">' +
+    '<fonts count="8">' +
     '<font><sz val="10"/><name val="宋体"/><charset val="134"/></font>' +
     '<font><b/><sz val="12"/><name val="宋体"/><charset val="134"/></font>' +
     '<font><b/><sz val="16"/><name val="宋体"/><charset val="134"/></font>' +
     '<font><b/><sz val="10"/><name val="宋体"/><charset val="134"/></font>' +
+    '<font><sz val="11"/><name val="宋体"/><charset val="134"/></font>' +
+    '<font><sz val="12"/><name val="宋体"/><charset val="134"/></font>' +
+    '<font><b/><sz val="14"/><name val="宋体"/><charset val="134"/></font>' +
+    '<font><sz val="18"/><name val="宋体"/><charset val="134"/></font>' +
     '</fonts>' +
     '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
     '<borders count="2">' +
@@ -2288,15 +2292,39 @@
     '<top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>' +
     '</borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="8">' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    '<cellXfs count="16">' +
+    // 0 默认：10 常规 无框 左
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    // 1 12 加粗 无框 居中（交接班公司名 / 原辅料日期行）
     '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    // 2 16 加粗 无框 居中（交接班标题）
     '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    // 3 10 加粗 有框 居中（交接班表头）
     '<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    // 4 10 常规 有框 居中
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    // 5 10 常规 有框 左
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    // 6 10 常规 无框 居中
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    // 7 10 常规 无框 左
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    // 8 11 常规 无框 居中（厂内加工第一行）
+    '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    // 9 18 常规 无框 居中（厂内加工第二行）
+    '<xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    // 10 12 常规 有框 居中（数据行 / 原辅料表头）
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    // 11 12 常规 有框 左
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    // 12 12 加粗 有框 居中（厂内加工表头）
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    // 13 12 加粗 无框 右（原辅料编号）
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
+    // 14 11 常规 有框 左（审核人 / 填表人）
+    '<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    // 15 12 常规 无框 居中换行（富文本容器）
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
@@ -2322,8 +2350,21 @@
         var cell = cells[k];
         if (!cell) continue;
         var ref = colName(k + 1) + (r + 1);
-        x += '<c r="' + ref + '" s="' + (cell.s || 0) + '" t="inlineStr"><is><t xml:space="preserve">' +
-          cEsc(cell.v) + '</t></is></c>';
+        if (cell.runs && cell.runs.length) {
+          // 富文本：同一单元格内多段不同字号/加粗
+          x += '<c r="' + ref + '" s="' + (cell.s || 0) + '" t="inlineStr"><is>';
+          for (var ri = 0; ri < cell.runs.length; ri++) {
+            var rn = cell.runs[ri];
+            x += '<r><rPr><rFont val="宋体"/><charset val="134"/>' +
+              (rn.b ? '<b/>' : '') +
+              '<sz val="' + (rn.sz || 12) + '"/></rPr>' +
+              '<t xml:space="preserve">' + cEsc(rn.v) + '</t></r>';
+          }
+          x += '</is></c>';
+        } else {
+          x += '<c r="' + ref + '" s="' + (cell.s || 0) + '" t="inlineStr"><is><t xml:space="preserve">' +
+            cEsc(cell.v) + '</t></is></c>';
+        }
       }
       x += '</row>';
     }
@@ -2450,31 +2491,34 @@
   }
 
   function buildMillSheet(dateStr, rows) {
-    var sh = { cols: [10, 25, 18, 18, 15, 16, 17, 16, 19], rows: [], merges: [] };
-    sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
+    // 列宽合计约 105 字符 ≈ A4 纵向可打印宽度，保证打印时不缩放、行高与字号按真实尺寸输出
+    var sh = { cols: [10, 16, 12, 14, 11, 11, 12, 12, 7], rows: [], merges: [] };
+
+    // 第 1 行：公司名，宋体 11 号居中，行高 13.5
+    sh.rows.push({ h: 13.5, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 8 }] });
     sh.merges.push("A1:I1");
-    sh.rows.push({ h: 36, cells: [{ v: "厂内加工筛分记录表（" + mdDot(dateStr) + "）", s: 2 }] });
+
+    // 第 2 行：表名，宋体 18 号居中，行高 24
+    sh.rows.push({ h: 24, cells: [{ v: "厂内加工筛分记录表（" + mdDot(dateStr) + "）", s: 9 }] });
     sh.merges.push("A2:I2");
 
+    // 第 3 行：表头，宋体 12 号加粗居中，行高 36
     var heads = ["货物名称", "标准要求", "车号", "取样时间", "取样人员", "筛分样品总重量", "筛上（下）物重量", "判定结果", "备注"];
     var hd = [];
-    for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 3 });
-    sh.rows.push({ h: 32, cells: hd });
+    for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 12 });
+    sh.rows.push({ h: 36, cells: hd });
 
-    // 每个料型独占一行，取样人员各占各的格：不同物料即使取样人完全相同，也不跨行合并
-
+    // 第 4 行起：每个料型一行，宋体 12 号居中，行高 123
     for (var r = 0; r < rows.length; r++) {
       var cells = [];
-      for (var c = 0; c < 9; c++) {
-        var align = (c === 0 || c === 5 || c === 6 || c === 7) ? 4 : 5;
-        cells.push({ v: millCellText(rows[r], c), s: align });
-      }
-      sh.rows.push({ h: 58, cells: cells });
+      for (var c = 0; c < 9; c++) cells.push({ v: millCellText(rows[r], c), s: 10 });
+      sh.rows.push({ h: 123, cells: cells });
     }
 
+    // 最后一行：审核人 / 填表人，宋体 11 号，都留空
     var lastRow = sh.rows.length + 1;
-    sh.rows.push({ h: 30, cells: [{ v: "审核人：", s: 5 }, null, null, null,
-      { v: "填表人：", s: 5 }] });
+    sh.rows.push({ h: 30, cells: [{ v: "审核人：", s: 14 }, null, null, null,
+      { v: "填表人：", s: 14 }] });
     sh.merges.push("A" + lastRow + ":D" + lastRow);
     sh.merges.push("E" + lastRow + ":I" + lastRow);
     return sh;
@@ -2521,38 +2565,48 @@
 
   /* ---------- 原辅材料验收登记台帐 ---------- */
   function buildRawSheet(dateStr, rows) {
-    var sh = { cols: [12, 20, 26, 21, 11, 28, 15, 10, 21], rows: [], merges: [] };
-    sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
-    sh.merges.push("A1:I1");
-    sh.rows.push({ h: 38, cells: [{ v: "原辅材料验收登记台帐", s: 2 }] });
+    // 列宽合计约 105 字符 ≈ A4 纵向可打印宽度，保证打印时不缩放
+    var sh = { cols: [12, 10, 25, 12, 8, 9, 12, 7, 8], rows: [], merges: [] };
+
+    // 第 1 行：空行，宋体 12 号，行高 14.25
+    sh.rows.push({ h: 14.25, cells: [{ v: "", s: 15 }] });
+
+    // 第 2 行：上下两行文字（公司名 12 号加粗 / 表名 14 号加粗），行高 37.5
+    sh.rows.push({ h: 37.5, cells: [{ s: 15, runs: [
+      { v: "沙钢集团安阳永兴特钢有限公司", sz: 12, b: true },
+      { v: "\n原辅材料验收登记台账", sz: 14, b: true }
+    ] }] });
     sh.merges.push("A2:I2");
 
+    // 第 3 行：日期 + 编号，宋体 12 号加粗，行高 17.25
     var p = String(dateStr || "").split("-");
     var dateTxt = p.length === 3
       ? (Number(p[0]) + " 年 " + Number(p[1]) + " 月 " + Number(p[2]) + " 日")
       : "年    月    日";
-    sh.rows.push({ h: 24, cells: [{ v: dateTxt, s: 6 }, null, null, null, null,
-      { v: "编号：SGFX04.02.024-D", s: 7 }, null, null, null] });
+    sh.rows.push({ h: 17.25, cells: [{ v: dateTxt, s: 1 }, null, null, null, null,
+      { v: "编号：SGFX04.02.024-D", s: 13 }, null, null, null] });
     sh.merges.push("A3:E3");
     sh.merges.push("F3:I3");
 
+    // 第 4 行：表头，宋体 12 号居中，行高 20.25
     var heads = ["日期", "货物名称", "供货厂家", "车号", "验收时间", "验收结果", "验收人签名", "备注", "扎带号"];
     var hd = [];
-    for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 3 });
-    sh.rows.push({ h: 30, cells: hd });
+    for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 10 });
+    sh.rows.push({ h: 20.25, cells: hd });
 
+    // 第 5 行起：数据，宋体 12 号居中，行高 28.5
     for (var r = 0; r < rows.length; r++) {
       var x = rows[r];
-      sh.rows.push({ h: 48, cells: [
-        { v: String(x.record_date || ""), s: 4 },
-        { v: String(x.goods || ""), s: 5 },
-        { v: String(x.supplier || ""), s: 5 },
-        { v: String(x.cars || ""), s: 5 },
-        { v: String(x.accept_time || ""), s: 4 },
-        { v: String(x.result || ""), s: 5 },
-        { v: String(x.signers || ""), s: 4 },
-        { v: String(x.remark || ""), s: 4 },
-        { v: String(x.ties || ""), s: 5 }
+      sh.rows.push({ h: 28.5, cells: [
+        { v: String(x.record_date || ""), s: 10 },
+        { v: String(x.goods || ""), s: 10 },
+        { v: String(x.supplier || ""), s: 10 },
+        { v: String(x.cars || ""), s: 10 },
+        { v: String(x.accept_time || ""), s: 10 },
+        { v: String(x.result || ""), s: 10 },
+        { v: String(x.signers || ""), s: 10 },
+        { v: String(x.remark || ""), s: 10 },
+        { v: String(x.ties || ""), s: 10 }
       ] });
     }
     return sh;
