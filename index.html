@@ -403,8 +403,8 @@
             <label class="fld"><span>班次日期</span><input type="date" id="sfDate"></label>
             <label class="fld"><span>班次</span>
               <select id="sfType">
-                <option value="白班">白班 08:00—17:30</option>
-                <option value="值班">值班 17:30—次日08:00</option>
+                <option value="白班">白班 08:00—17:00</option>
+                <option value="值班">值班 17:00—次日07:00</option>
               </select>
             </label>
           </div>
@@ -648,10 +648,22 @@
   function curShift(now) {
     now = now || new Date();
     var m = now.getHours() * 60 + now.getMinutes();
-    if (m >= 480 && m < 1050) return { date: ds(now), type: "白班" };
-    if (m >= 1050) return { date: ds(now), type: "值班" };
+    if (m >= 480 && m < 1020) return { date: ds(now), type: "白班" };
+    if (m >= 1020) return { date: ds(now), type: "值班" };
     var y = new Date(now.getTime() - 86400000);
     return { date: ds(y), type: "值班" };
+  }
+
+  /* 交接班表单默认填哪一班：白班 17:00 就能交，值班次日 7:00 就能交 */
+  function handoverDefault(now) {
+    now = now || new Date();
+    var m = now.getHours() * 60 + now.getMinutes();
+    if (m >= 1020) {
+      var d = ds(now);
+      if (!findRec(d, "白班")) return { date: d, type: "白班" };
+      return { date: d, type: "值班" };
+    }
+    return curShift(now);
   }
   function prevShiftOf(cur) {
     if (cur.type === "值班") return { date: cur.date, type: "白班" };
@@ -663,15 +675,15 @@
   function shiftEndAt(dateStr, type) {
     var p = String(dateStr || "").split("-");
     var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
-    if (type === "白班") { d.setHours(17, 30, 0, 0); }
-    else { d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); }
+    if (type === "白班") { d.setHours(17, 0, 0, 0); }
+    else { d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); }
     return d;
   }
   function shiftStartAt(dateStr, type) {
     var p = String(dateStr || "").split("-");
     var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
     if (type === "白班") { d.setHours(8, 0, 0, 0); }
-    else { d.setHours(17, 30, 0, 0); }
+    else { d.setHours(17, 0, 0, 0); }
     return d;
   }
   function nextDayStr(dateStr) {
@@ -966,7 +978,7 @@
   function enterApp() {
     $("whoName").textContent = myName() || "—";
     $("setWho").textContent = (myName() || "—") + (cloud.profile && cloud.profile.email ? " · " + cloud.profile.email : "");
-    var c = curShift();
+    var c = handoverDefault();
     if (!$("sfDate").value) {
       $("sfDate").value = c.date;
       $("sfType").value = c.type;
@@ -2018,7 +2030,7 @@
         if (e.type === "白班") {
           if (mins < 1020 || mins > 1140) add(e.date, e.type, "交接时间异常", "提示", "白班交接时间 " + tm + "，正常应在 17:00—19:00");
         } else {
-          if (mins >= 540 && mins <= 1020) add(e.date, e.type, "交接时间异常", "提示", "值班交接时间 " + tm + "，应在 17:30 之后或次日 09:00 之前");
+          if (mins >= 540 && mins <= 1020) add(e.date, e.type, "交接时间异常", "提示", "值班交接时间 " + tm + "，应在 17:00 之后或次日 09:00 之前");
         }
       }
     }
