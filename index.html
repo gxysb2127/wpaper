@@ -609,8 +609,10 @@
   var T_RAW = "raw_accept";
   var T_CREW = "crew_members";
   var TK_A = "wp_tk_a_v1", TK_R = "wp_tk_r_v1", TK_WHO = "wp_who_v1", TK_CREW = "wp_crew_v1";
+  var TK_EMAIL = "wp_email_v1", TK_EXP = "wp_exp_v1";
 
-  var cloud = { token: "", refresh: "", user: null, profile: null };
+  var cloud = { token: "", refresh: "", user: null, profile: null, expires: 0 };
+  var refreshing = null, refreshTimer = null;
   var shiftCache = [], checkCache = [], millCache = [], rawCache = [];
   var crew = { day: "", night: "" };
   var rawEditing = null;
@@ -715,7 +717,7 @@
   function api(path, opt) {
     opt = opt || {};
     var headers = { "apikey": CLOUD_KEY, "Content-Type": "application/json" };
-    if (cloud.token) headers["Authorization"] = "Bearer " + cloud.token;
+    if (cloud.token && !opt.anon) headers["Authorization"] = "Bearer " + cloud.token;
     if (opt.prefer) headers["Prefer"] = opt.prefer;
     var init = { method: opt.method || "GET", headers: headers };
     if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
@@ -751,6 +753,17 @@
         var ne = new Error("网络不通"); ne.network = true; throw ne;
       }
       throw e;
+    }).catch(function (e) {
+      /* access_token 到期：静默续期后自动重试一次，用户无感 */
+      if (e && e.status === 401 && !opt.anon && opt.noAuthRetry !== true && (cloud.refresh || lsGet(TK_R, ""))) {
+        return refreshOnce().then(function () {
+          var o2 = {};
+          for (var k in opt) o2[k] = opt[k];
+          o2.noAuthRetry = true;
+          return api(path, o2);
+        });
+      }
+      throw e;
     });
   }
 
@@ -782,36 +795,95 @@
     return code === "PGRST205" || code === "42P01" || /Could not find the table|does not exist/i.test(msg);
   }
 
-  /* ---------- 认证 ---------- */
-  function doRefresh() {
-    if (!cloud.refresh) return Promise.reject(new Error("会话已过期"));
-    return api("/auth/v1/token?grant_type=refresh_token", {
-      method: "POST", body: { refresh_token: cloud.refresh }
-    }).then(function (d) {
-      cloud.token = d.access_token;
-      cloud.refresh = d.refresh_token || cloud.refresh;
-      cloud.user = d.user || cloud.user;
-      lsSet(TK_A, cloud.token); lsSet(TK_R, cloud.refresh);
-      return loadProfile();
-    });
+  /* ---------- 认证（登录态长期保留） ---------- */
+  function saveSession(d) {
+    if (d && d.access_token) cloud.token = d.access_token;
+    if (d && d.refresh_token) cloud.refresh = d.refresh_token;
+    if (d && d.user) cloud.user = d.user;
+    var ttl = Number((d && d.expires_in) || 3600);
+    cloud.expires = Date.now() + ttl * 1000;
+    lsSet(TK_A, cloud.token);
+    lsSet(TK_R, cloud.refresh);
+    lsSet(TK_EXP, String(cloud.expires));
   }
+
+  function clearSession() {
+    cloud.token = ""; cloud.refresh = ""; cloud.user = null; cloud.profile = null; cloud.expires = 0;
+    lsSet(TK_A, ""); lsSet(TK_R, ""); lsSet(TK_WHO, ""); lsSet(TK_EXP, "");
+    if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+  }
+
+  /* refresh_token 是一次性轮换的，必须全应用共用一个刷新流程；
+     否则启动时几个请求同时 401，同时拿同一个 refresh_token 去换，后面的全部失效，
+     用户就会被莫名其妙踢回登录页 */
+  function refreshOnce() {
+    if (refreshing) return refreshing;
+    var rt = cloud.refresh || lsGet(TK_R, "");
+    if (!rt) return Promise.reject(new Error("会话已过期"));
+    refreshing = api("/auth/v1/token?grant_type=refresh_token", {
+      method: "POST", body: { refresh_token: rt }, anon: true
+    }).then(function (d) {
+      saveSession(d);
+      return loadProfile(true);
+    }).then(function (p) {
+      refreshing = null;
+      return p;
+    }).catch(function (e) {
+      refreshing = null;
+      /* 可能是另一个标签页刚轮换过，读最新的一份再试一次 */
+      var latest = lsGet(TK_R, "");
+      if (latest && latest !== rt) {
+        cloud.refresh = latest;
+        return api("/auth/v1/token?grant_type=refresh_token", {
+          method: "POST", body: { refresh_token: latest }, anon: true
+        }).then(function (d2) {
+          saveSession(d2);
+          return loadProfile(true);
+        });
+      }
+      throw e;
+    });
+    return refreshing;
+  }
+
+  function doRefresh() { return refreshOnce(); }
 
   function authLogin(email, pwd) {
     return api("/auth/v1/token?grant_type=password", {
-      method: "POST", body: { email: email, password: pwd }
+      method: "POST", body: { email: email, password: pwd }, anon: true
     }).then(function (d) {
-      cloud.token = d.access_token;
-      cloud.refresh = d.refresh_token || "";
-      cloud.user = d.user;
-      lsSet(TK_A, cloud.token); lsSet(TK_R, cloud.refresh);
-      return loadProfile();
+      saveSession(d);
+      lsSet(TK_EMAIL, email);
+      return loadProfile(true);
     });
   }
 
-  function loadProfile() {
+  /* 只有 refresh_token 真的失效才需要重新登录；断网、超时、服务器报错都不算 */
+  function isAuthDead(e) {
+    if (!e) return false;
+    var code = String((e.data && (e.data.error_code || e.data.code || e.data.error)) || "");
+    var msg = String(e.message || "") + " " + code;
+    if (/invalid_grant|Invalid Refresh Token|refresh_token_not_found|Token has been revoked|Invalid login credentials/i.test(msg)) return true;
+    return e.status === 400 || e.status === 401;
+  }
+
+  /* 到期前静默续期，保证正常使用中永远不会撞到过期 */
+  function scheduleRefresh() {
+    if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+    if (!cloud.refresh || !cloud.expires) return;
+    var wait = cloud.expires - Date.now() - 5 * 60 * 1000;
+    if (wait < 5000) wait = 5000;
+    if (wait > 1800000) wait = 1800000;
+    refreshTimer = setTimeout(function () {
+      refreshOnce().then(scheduleRefresh).catch(function () {});
+    }, wait);
+  }
+
+  function loadProfile(noRetry) {
     var uid = cloud.user && cloud.user.id;
     if (!uid) return Promise.reject(new Error("用户信息缺失"));
-    return api("/rest/v1/users?select=id,email,name,role,approved&id=eq." + encodeURIComponent(uid))
+    return api("/rest/v1/users?select=id,email,name,role,approved&id=eq." + encodeURIComponent(uid),
+      { noAuthRetry: noRetry === true })
       .then(function (rows) {
         if (rows && rows.length) {
           cloud.profile = rows[0];
@@ -835,6 +907,8 @@
     $("authBox").classList.add("is-on");
     $("authMsg").textContent = msg || "";
     $("authMsg").className = "auth-msg";
+    var em = lsGet(TK_EMAIL, "");
+    if (em && !$("aEmail").value) $("aEmail").value = em;
   }
   function hideAuth() { $("authBox").classList.remove("is-on"); }
 
@@ -848,7 +922,8 @@
     authLogin(em, pw).then(function () {
       m.className = "auth-msg is-ok"; m.textContent = "登录成功";
       hideAuth();
-      enterApp();
+      try { enterApp(); } catch (e2) {}
+      scheduleRefresh();
     }).catch(function (e) {
       m.className = "auth-msg";
       m.textContent = "登录失败：" + friendlyErr(e);
@@ -856,11 +931,12 @@
   }
 
   function doLogout() {
-    cloud.token = ""; cloud.refresh = ""; cloud.user = null; cloud.profile = null;
-    lsSet(TK_A, ""); lsSet(TK_R, ""); lsSet(TK_WHO, "");
+    clearSession();
     $("whoName").textContent = "—";
     shiftCache = []; checkCache = []; millCache = []; rawCache = [];
     showAuth("");
+    $("aPwd").value = "";
+    $("aEmail").value = lsGet(TK_EMAIL, "");
     toast("已退出");
   }
 
@@ -899,8 +975,6 @@
     }
     if (!$("millDate").value) $("millDate").value = todayStr();
     if (!$("rawDate").value) $("rawDate").value = todayStr();
-    if (!$("exMillDate").value) $("exMillDate").value = todayStr();
-    if (!$("exRawDate").value) $("exRawDate").value = todayStr();
     if (!$("lgFrom").value) {
       var t = new Date(); t.setDate(t.getDate() - 13);
       $("lgFrom").value = ds(t);
@@ -919,25 +993,51 @@
   function boot() {
     cloud.token = lsGet(TK_A, "");
     cloud.refresh = lsGet(TK_R, "");
+    cloud.expires = Number(lsGet(TK_EXP, "0")) || 0;
     var who = null;
     try { who = JSON.parse(lsGet(TK_WHO, "null")); } catch (e) { who = null; }
     if (who) { cloud.user = who.user || null; cloud.profile = who.profile || null; }
+
     if (!cloud.token && !cloud.refresh) { showAuth(""); return; }
-    var restore = cloud.token
-      ? loadProfile().catch(function (e) {
-          if (e && e.status === 401 && cloud.refresh) return doRefresh();
-          throw e;
-        })
-      : doRefresh();
+
+    /* 已过期或快过期就先续期，避免启动瞬间并发请求一起撞 401 */
+    var restore;
+    if (cloud.refresh && (!cloud.token || !cloud.expires || cloud.expires - Date.now() < 120000)) {
+      restore = refreshOnce();
+    } else {
+      restore = loadProfile();
+    }
+
     restore.then(function () {
       hideAuth();
-      enterApp();
-    }).catch(function () {
-      cloud.token = ""; cloud.refresh = ""; cloud.user = null; cloud.profile = null;
-      lsSet(TK_A, ""); lsSet(TK_R, ""); lsSet(TK_WHO, "");
-      showAuth("登录已过期，请重新登录");
+      try { enterApp(); } catch (e2) {}
+      scheduleRefresh();
+    }).catch(function (e) {
+      if (isAuthDead(e)) {
+        clearSession();
+        showAuth("登录已过期，请重新登录");
+        return;
+      }
+      /* 断网 / 超时 / 服务端异常：保留登录态，先按本地缓存进界面，不要踢人 */
+      if (cloud.profile) {
+        hideAuth();
+        try { enterApp(); } catch (e2) {}
+        scheduleRefresh();
+        toast("网络不太好，数据可能不是最新");
+      } else {
+        showAuth("连不上云端，检查网络后重试");
+      }
     });
   }
+
+  /* 从后台切回前台时，如果 token 快过期就顺手续一下 */
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible") return;
+    if (!cloud.refresh) return;
+    if (!cloud.expires || cloud.expires - Date.now() < 300000) {
+      refreshOnce().then(scheduleRefresh).catch(function () {});
+    }
+  });
 
   /* ================= 厂内加工筛分 ================= */
   var MILL_GOODS = [
