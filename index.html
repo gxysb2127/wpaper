@@ -420,7 +420,7 @@
               <input type="text" id="sfFrom" list="nameList" autocomplete="off" placeholder="只填本班的人。白班填两名，用顿号分开，例：张三、李四">
             </label>
           </div>
-          <p class="note" style="margin:0 0 10px">只填本班的人，<b>不用填下一班是谁</b>。下一班登录后点「我已接班」，系统自动记上他的名字，链条就接上了。<br>一个班只填一份：上班时在「上一班交给你」点确认，下班时填这一份。</p>
+          <p class="note" style="margin:0 0 10px">只填本班的人，<b>不用填下一班是谁</b>。下一班登录后点「我已接班」，系统自动记上他的名字，链条就接上了。<br>一个班只填一份：上班时在「上一班交给你」点确认，下班时填这一份。<br><b>值班跨天</b>：交接时间填次日早上的时刻（07:00 以后），台账里会自动标成「次日 07:20」。</p>
 
           <div class="actions">
             <button class="btn btn-primary" type="button" id="btnSave">提交本班交接</button>
@@ -652,6 +652,14 @@
     if (m >= 1020) return { date: ds(now), type: "值班" };
     var y = new Date(now.getTime() - 86400000);
     return { date: ds(y), type: "值班" };
+  }
+
+  /* 交接时间的合理默认值：本班结束时刻；已经过点了就用当前时刻 */
+  function defaultHandoverTime(dateStr, type, now) {
+    now = now || new Date();
+    var end = shiftEndAt(dateStr, type);
+    var t = now.getTime() > end.getTime() ? now : end;
+    return pad(t.getHours()) + ":" + pad(t.getMinutes());
   }
 
   /* 交接班表单默认填哪一班：白班 17:00 就能交，值班次日 7:00 就能交 */
@@ -982,8 +990,7 @@
     if (!$("sfDate").value) {
       $("sfDate").value = c.date;
       $("sfType").value = c.type;
-      var n = new Date();
-      $("sfTime").value = pad(n.getHours()) + ":" + pad(n.getMinutes());
+      $("sfTime").value = defaultHandoverTime(c.date, c.type);
     }
     if (!$("millDate").value) $("millDate").value = todayStr();
     if (!$("rawDate").value) $("rawDate").value = todayStr();
@@ -1214,7 +1221,7 @@
   function apiMillUpsert(rows) {
     if (!rows.length) return Promise.resolve(null);
     return withRefresh(function () {
-      return api("/rest/v1/" + T_MILL + "?on_conflict=id", {
+      return api("/rest/v1/" + T_MILL + "?on_conflict=record_date,goods", {
         method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows
       });
     });
@@ -1331,8 +1338,12 @@
         created_by: myName()
       });
     }
+    /* 取消勾选只表示这次不提交，绝不能删掉别人填的记录。
+       两个人各填一半时，一方取消勾选另一方填的料型，不能把对方的数据抹掉 */
+    var me = myName();
     for (var s = 0; s < toSkip.length; s++) {
-      if (oldMap[toSkip[s]]) delIds.push(oldMap[toSkip[s]].id);
+      var o = oldMap[toSkip[s]];
+      if (o && String(o.created_by || "") === String(me || "")) delIds.push(o.id);
     }
 
     var btn = $("btnMillSave");
@@ -1342,8 +1353,15 @@
       return apiMillDel(delIds);
     }).then(function () {
       btn.disabled = false; busy = false;
-      // 保存成功：保留缓存（下次保存还能复用 id），但把填写区清空，方便接着填下一天
-      millCache = rows.slice();
+      // 保存成功：缓存合并（别人的料型记录要留着，否则下次会重复建行），填写区清空
+      var merged = [], q, w2, hitIt;
+      for (q = 0; q < millCache.length; q++) {
+        hitIt = false;
+        for (w2 = 0; w2 < rows.length; w2++) if (rows[w2].goods === millCache[q].goods) { hitIt = true; break; }
+        if (!hitIt) merged.push(millCache[q]);
+      }
+      for (w2 = 0; w2 < rows.length; w2++) merged.push(rows[w2]);
+      millCache = merged;
       millCache._date = dateStr;
       fillMillBoxes([]);
       $("millHint").textContent = "已保存 " + rows.length + " 项，填写区已清空";
@@ -1580,6 +1598,16 @@
   }
 
   /* ================= 交接班 ================= */
+  /* 值班跨天：交接时间落在次日凌晨的，显示时标出「次日」，免得被看成当天早上 */
+  function timeShow(type, tm) {
+    var x = String(tm || "");
+    if (!x) return "—";
+    if (type === "值班" && /^\d{1,2}:\d{2}$/.test(x) && Number(x.split(":")[0]) < 12) {
+      return "次日 " + x;
+    }
+    return x;
+  }
+
   function fromRow(r) {
     return {
       id: r.id,
@@ -1734,7 +1762,7 @@
       "<div class='prev-body'>" + esc(rec.content) + "</div>" +
       "<div class='prev-meta'>" +
       "<span>本班验收员 <b>" + esc(rec.from || "—") + "</b></span>" +
-      "<span>交接时间 <b>" + esc(rec.time || "—") + "</b></span>" +
+      "<span>交接时间 <b>" + esc(timeShow(rec.type, rec.time)) + "</b></span>" +
       "</div>" +
       "<div class='actions'>" + stamp +
       (received ? "" : "<span class='spacer'></span><button class='btn btn-ok btn-sm' type='button' id='btnReceive'>我已接班</button>") +
@@ -1867,7 +1895,7 @@
       h += "<td class='em'>" + esc(mmdd(r.date)) + "<br>" + esc(r.type) + "</td>";
       h += "<td class='tx'>" + esc(r.content || "") + "</td>";
       h += "<td class='em'>" + esc(r.from || "—") + "</td>";
-      h += "<td class='em'>" + esc(r.time || "—") + "</td>";
+      h += "<td class='em'>" + esc(timeShow(r.type, r.time)) + "</td>";
       h += "<td class='em'>" + (r.receiveAt ? "✓ " + esc(r.receiveBy || "") : "<span style='color:var(--warn)'>待确认</span>") + "</td>";
       h += "<td><button class='mini' type='button' data-edit='" + esc(r.id) + "'>修改</button>" +
            "<button class='mini' type='button' data-del='" + esc(r.id) + "'>删除</button></td>";
@@ -1890,6 +1918,8 @@
       $("sfTime").value = hit.time || $("sfTime").value;
     } else {
       hint.textContent = "本班还没填报";
+      /* 交接时间按本班结束时刻自动带出：白班 17:00，值班次日早上 07:00 */
+      $("sfTime").value = defaultHandoverTime(dateStr, type);
       if (!$("sfFrom").value) {
         var def = type === "白班" ? crew.day : crew.night;
         $("sfFrom").value = def || myName();
@@ -2780,7 +2810,7 @@
         { v: String(x.type || ""), s: 4 },
         { v: String(x.content || ""), s: 5 },
         { v: String(x.from || ""), s: 4 },
-        { v: String(x.time || ""), s: 4 },
+        { v: timeShow(x.type, x.time), s: 4 },
         { v: String(x.receiveBy || ""), s: 4 },
         { v: String(x.receiveAt || "").replace("T", " ").slice(0, 16), s: 4 }
       ] });
