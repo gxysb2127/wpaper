@@ -1823,8 +1823,17 @@
     });
   }
 
+  /* receive_at 云端存的是 UTC（ISO 带 Z），显示前必须转本地时区，否则会差 8 小时 */
   function fmtAt(s) {
-    var t = String(s || "").replace("T", " ");
+    var raw = String(s || "");
+    if (!raw) return "";
+    var iso = raw.indexOf("T") >= 0 ? raw : raw.replace(" ", "T");
+    iso = iso.replace(/([+-]\d{2})$/, "$1:00");
+    var d = new Date(iso);
+    if (!isNaN(d.getTime())) {
+      return pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+    var t = raw.replace("T", " ");
     if (t.length >= 16) return t.slice(5, 16);
     return t;
   }
@@ -2788,6 +2797,20 @@
   }
 
   /* ---------- 交接班台账 ---------- */
+  /* 接班确认时间：云端存 UTC，导出前转本地时区 */
+  function tsFull(s) {
+    var raw = String(s || "");
+    if (!raw) return "";
+    var iso = raw.indexOf("T") >= 0 ? raw : raw.replace(" ", "T");
+    iso = iso.replace(/([+-]\d{2})$/, "$1:00");
+    var d = new Date(iso);
+    if (!isNaN(d.getTime())) {
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " +
+        pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+    return raw.replace("T", " ").slice(0, 16);
+  }
+
   function buildShiftSheet(from, to, rows) {
     var sh = { cols: [6, 12, 8, 48, 16, 10, 16, 18], rows: [], merges: [] };
     sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
@@ -2812,7 +2835,7 @@
         { v: String(x.from || ""), s: 4 },
         { v: timeShow(x.type, x.time), s: 4 },
         { v: String(x.receiveBy || ""), s: 4 },
-        { v: String(x.receiveAt || "").replace("T", " ").slice(0, 16), s: 4 }
+        { v: tsFull(x.receiveAt), s: 4 }
       ] });
     }
     return sh;
