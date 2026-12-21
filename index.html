@@ -2744,9 +2744,19 @@
       var sheets = [], blankDays = 0;
       for (var j = 0; j < dates.length; j++) {
         var d = dates[j];
-        /* 只输出当天实际报了的料型：没报的料型（比如今天没有污泥球）不出现 */
+        /* 铁精粉、废钢渣磁选铁粉加工：当天没报也固定出行，数据区划斜杠；
+           污泥球：当天没报就不显示这一行，报了正常显示 */
         var list = (g.byDate[d] || []).slice();
         if (!list.length) blankDays++;
+
+        var have = {};
+        for (var q = 0; q < list.length; q++) have[list[q].goods] = true;
+        for (var m = 0; m < MILL_GOODS.length; m++) {
+          var gk = MILL_GOODS[m];
+          if (have[gk.key]) continue;
+          if (gk.key === "污泥球") continue;
+          list.push({ goods: gk.key, std_req: gk.std });
+        }
 
         list.sort(function (a, b) {
           var x = order[a.goods] == null ? 99 : order[a.goods];
