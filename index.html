@@ -2766,6 +2766,52 @@
     return sh;
   }
 
+  /* 区间文字：整月显示「2026 年 12 月」，当月截止到今天显示「（1—21 日）」，其他显示区间 */
+  function rangeText(from, to) {
+    var p = String(from || "").split("-"), q = String(to || "").split("-");
+    if (p.length === 3 && q.length === 3 && p[0] === q[0] && p[1] === q[1] && Number(p[2]) === 1) {
+      var lastDay = new Date(Number(q[0]), Number(q[1]), 0).getDate();
+      var ymd = Number(p[0]) + " 年 " + Number(p[1]) + " 月";
+      if (Number(q[2]) >= lastDay) return ymd;
+      return ymd + "（1—" + Number(q[2]) + " 日）";
+    }
+    if (from === to) return from;
+    return from + " 至 " + to;
+  }
+
+  /* ---------- 原辅材料验收登记台账（月度汇总：一个表逐条列，不按天分页） ---------- */
+  function buildRawMonthSheet(from, to, rows) {
+    var sh = { cols: [6, 12, 11, 26, 13, 9, 13, 17, 13, 17], rows: [], merges: [] };
+    sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
+    sh.merges.push("A1:J1");
+    sh.rows.push({ h: 34, cells: [{ v: "原辅材料验收登记台账", s: 2 }] });
+    sh.merges.push("A2:J2");
+    sh.rows.push({ h: 22, cells: [{ v: rangeText(from, to), s: 6 }] });
+    sh.merges.push("A3:J3");
+
+    var heads = ["序号", "日期", "货物名称", "供货厂家", "车号", "验收时间", "验收结果", "验收人签名", "备注", "扎带号"];
+    var hd = [];
+    for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 3 });
+    sh.rows.push({ h: 30, cells: hd });
+
+    for (var r = 0; r < rows.length; r++) {
+      var x = rows[r];
+      sh.rows.push({ h: 34, cells: [
+        { v: String(r + 1), s: 4 },
+        { v: String(x.record_date || ""), s: 4 },
+        { v: String(x.goods || ""), s: 4 },
+        { v: String(x.supplier || ""), s: 5 },
+        { v: String(x.cars || ""), s: 4 },
+        { v: String(x.accept_time || ""), s: 4 },
+        { v: String(x.result || ""), s: 4 },
+        { v: String(x.signers || ""), s: 5 },
+        { v: String(x.remark || ""), s: 5 },
+        { v: String(x.ties || ""), s: 4 }
+      ] });
+    }
+    return sh;
+  }
+
   function exportRaw() {
     var f = $("exRawFrom").value || todayStr();
     var t = $("exRawTo").value || f;
@@ -2776,23 +2822,23 @@
       btn.disabled = false;
       if (!rows || !rows.length) { toast("这段时间还没有验收记录"); return; }
 
-      var g = groupByDate(rows);
-      var dates = g.dates, byDate = g.byDate;
-
-      var sheets = [];
-      for (var j = 0; j < dates.length; j++) {
-        var list = byDate[dates[j]].slice();
-        list.sort(function (a, b) {
-          return (a.sort_no || 0) - (b.sort_no || 0);
-        });
-        sheets.push({ name: mdDot(dates[j]), sheet: buildRawSheet(dates[j], list) });
+      /* 单日：保持正式登记台账格式，一天一张，可直接打印归档 */
+      if (f === t) {
+        saveXlsx([{ name: mdDot(f), sheet: buildRawSheet(f, rows) }],
+          "原辅材料验收登记台账_" + f + ".xlsx");
+        toast("已导出 " + mdDot(f) + "，" + rows.length + " 条");
+        return;
       }
 
-      var fn = dates.length === 1
-        ? "原辅材料验收登记台账_" + dates[0] + ".xlsx"
-        : "原辅材料验收登记台账_" + dates[0] + "_至_" + dates[dates.length - 1] + ".xlsx";
-      saveXlsx(sheets, fn);
-      toast(dates.length === 1 ? "已导出 " + mdDot(dates[0]) : "已导出 " + dates.length + " 天");
+      /* 多日 / 整月：一个工作表逐条列，按日期、当天顺序号排 */
+      var list = rows.slice().sort(function (a, b) {
+        var da = String(a.record_date || ""), db = String(b.record_date || "");
+        if (da !== db) return da < db ? -1 : 1;
+        return (a.sort_no || 0) - (b.sort_no || 0);
+      });
+      saveXlsx([{ name: "验收台账", sheet: buildRawMonthSheet(f, t, list) }],
+        "原辅材料验收登记台账_" + f + "_至_" + t + ".xlsx");
+      toast("已导出 " + list.length + " 条，覆盖 " + rangeText(f, t));
     }).catch(function (e) {
       btn.disabled = false;
       toast("导出失败：" + friendlyErr(e));
