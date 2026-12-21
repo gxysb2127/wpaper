@@ -2723,6 +2723,16 @@
     return out;
   }
 
+  /* 厂内加工导出文件名：2026.12月份棒磨筛分表；跨月 2026.11-12月份棒磨筛分表 */
+  function millFileName(f, t) {
+    var a = String(f || "").split("-"), b = String(t || "").split("-");
+    if (a.length !== 3 || b.length !== 3) return "棒磨筛分表.xlsx";
+    var y1 = a[0], m1 = Number(a[1]), y2 = b[0], m2 = Number(b[1]);
+    if (y1 === y2 && m1 === m2) return y1 + "." + m1 + "月份棒磨筛分表.xlsx";
+    if (y1 === y2) return y1 + "." + m1 + "-" + m2 + "月份棒磨筛分表.xlsx";
+    return y1 + "." + m1 + "-" + y2 + "." + m2 + "月份棒磨筛分表.xlsx";
+  }
+
   function exportMill() {
     var f = $("exMillFrom").value || todayStr();
     var t = $("exMillTo").value || f;
@@ -2766,9 +2776,7 @@
         sheets.push({ name: mdDot(d), sheet: buildMillSheet(d, list) });
       }
 
-      var fn = dates.length === 1
-        ? "厂内加工筛分记录表_" + dates[0] + ".xlsx"
-        : "厂内加工筛分记录表_" + dates[0] + "_至_" + dates[dates.length - 1] + ".xlsx";
+      var fn = millFileName(f, t);
       saveXlsx(sheets, fn);
       toast("已导出 " + dates.length + " 天" +
         (blankDays ? "（其中 " + blankDays + " 天无记录，已留空表）" : ""));
@@ -2892,7 +2900,7 @@
       /* 单日：保持正式登记台账格式，一天一张，可直接打印归档 */
       if (f === t) {
         saveXlsx([{ name: mdDot(f), sheet: buildRawSheet(f, rows) }],
-          "原辅材料验收登记台账_" + f + ".xlsx");
+          "024原辅材料验收登记台账(D版).xlsx");
         toast("已导出 " + mdDot(f) + "，" + rows.length + " 条");
         return;
       }
@@ -2904,7 +2912,7 @@
         return (a.sort_no || 0) - (b.sort_no || 0);
       });
       saveXlsx([{ name: "验收台账", sheet: buildRawMonthSheet(f, t, list) }],
-        "原辅材料验收登记台账_" + f + "_至_" + t + ".xlsx");
+        "024原辅材料验收登记台账(D版).xlsx");
       toast("已导出 " + list.length + " 条，覆盖 " + rangeText(f, t));
     }).catch(function (e) {
       btn.disabled = false;
