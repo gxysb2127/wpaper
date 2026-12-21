@@ -1099,7 +1099,7 @@
         (g.needCars
           ? "<label class='fld'><span>车号</span><input type='text' data-f='cars' autocomplete='off' placeholder='多个用空格分开'></label>"
           : "<label class='fld'><span>车号 <span class='opt'>（此项不填）</span></span><input type='text' data-f='cars' autocomplete='off' readonly placeholder='本料型不记车号'></label>") +
-        "<label class='fld'><span>取样时间</span><input type='text' data-f='sample_time' autocomplete='off' placeholder='例：12.3白班 17:21'></label>" +
+        "<label class='fld'><span>取样时间</span><input type='text' data-f='sample_time' autocomplete='off' placeholder='多段用空格隔开，例：12.26值班 未生产 12.27白班 16:30'></label>" +
         "</div>" +
         "<label class='fld'><span>取样人员</span><input type='text' data-f='samplers' autocomplete='off' placeholder='参与取样的人，用顿号分开'></label>" +
         "<div class='row'>" +
@@ -1126,11 +1126,14 @@
     var tw = box.querySelector("[data-f='total_weight']");
     var sw = box.querySelector("[data-f='screen_weight']");
     function recalc() {
+      var isNoProd = num(tw.value) === 0;
       var r = millRatio(tw.value, sw.value);
       var v = millVerdict(g, r);
-      box.querySelector("[data-ratio]").textContent = r == null ? "—" : fmt2(r) + "%";
+      box.querySelector("[data-ratio]").textContent = (isNoProd || r == null) ? "—" : fmt2(r) + "%";
       var vd = box.querySelector("[data-verdict]");
-      vd.innerHTML = "<span class='badge " + (v.ok === null ? "idle" : (v.ok ? "ok" : "bad")) + "'>" + v.text + "</span>";
+      vd.innerHTML = isNoProd
+        ? "<span class='badge idle'>未生产</span>"
+        : "<span class='badge " + (v.ok === null ? "idle" : (v.ok ? "ok" : "bad")) + "'>" + v.text + "</span>";
     }
     function applyFill() {
       var on = fill.checked;
@@ -1195,11 +1198,13 @@
       box.querySelector(".goods-bd").style.display = fill.checked ? "" : "none";
       var twv = box.querySelector("[data-f='total_weight']").value;
       var swv = box.querySelector("[data-f='screen_weight']").value;
+      var isNoProd2 = num(twv) === 0;
       var rr = millRatio(twv, swv);
       var vv = millVerdict(millDef(gname), rr);
-      box.querySelector("[data-ratio]").textContent = rr == null ? "—" : fmt2(rr) + "%";
-      box.querySelector("[data-verdict]").innerHTML =
-        "<span class='badge " + (vv.ok === null ? "idle" : (vv.ok ? "ok" : "bad")) + "'>" + vv.text + "</span>";
+      box.querySelector("[data-ratio]").textContent = (isNoProd2 || rr == null) ? "—" : fmt2(rr) + "%";
+      box.querySelector("[data-verdict]").innerHTML = isNoProd2
+        ? "<span class='badge idle'>未生产</span>"
+        : "<span class='badge " + (vv.ok === null ? "idle" : (vv.ok ? "ok" : "bad")) + "'>" + vv.text + "</span>";
     }
   }
 
@@ -1310,9 +1315,12 @@
       var def = millDef(d.goods);
       if (!d.filled) { toSkip.push(d.goods); continue; }
       if (!millHasAny(d)) { toSkip.push(d.goods); continue; }
-      if (!d.total_weight || !d.screen_weight) { problems.push(d.goods + " 缺重量"); continue; }
-      if (num(d.total_weight) == null || num(d.total_weight) <= 0) { problems.push(d.goods + " 总重量不对"); continue; }
-      if (num(d.screen_weight) == null) { problems.push(d.goods + " 筛上/下物重量不对"); continue; }
+      // 没生产就填 0：0 是有效值，只有空值才算缺
+      var twv = String(d.total_weight == null ? "" : d.total_weight).trim();
+      var swv = String(d.screen_weight == null ? "" : d.screen_weight).trim();
+      if (twv === "" || swv === "") { problems.push(d.goods + " 缺重量（当天没生产填 0）"); continue; }
+      if (num(twv) == null || num(twv) < 0) { problems.push(d.goods + " 总重量不对"); continue; }
+      if (num(swv) == null || num(swv) < 0) { problems.push(d.goods + " 筛上/下物重量不对"); continue; }
       toSave.push(d);
     }
     if (problems.length) { toast(problems.join("；")); return; }
@@ -2440,13 +2448,16 @@
     '<font><sz val="18"/><name val="宋体"/><charset val="134"/></font>' +
     '</fonts>' +
     '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
-    '<borders count="2">' +
+    '<borders count="3">' +
     '<border><left/><right/><top/><bottom/><diagonal/></border>' +
     '<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right>' +
     '<top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>' +
+    '<border diagonalDown="1"><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right>' +
+    '<top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom>' +
+    '<diagonal style="thin"><color rgb="FF000000"/></diagonal></border>' +
     '</borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="16">' +
+    '<cellXfs count="17">' +
     // 0 默认：10 常规 无框 左
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
     // 1 12 加粗 无框 居中（交接班公司名 / 原辅料日期行）
@@ -2479,6 +2490,8 @@
     '<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
     // 15 12 常规 无框 居中换行（富文本容器）
     '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    // 16 12 常规 有框 居中 对角线（未生产：车号 / 重量 / 判定 划斜杠）
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
@@ -2634,7 +2647,7 @@
       case 0: return String(row.goods || "");
       case 1: return String(row.std_req || def.std || "");
       case 2: return wrapItems(row.cars);
-      case 3: return String(row.sample_time || "");
+      case 3: return wrapItems(row.sample_time);
       case 4: return wrapItems(row.samplers);
       case 5: return row.total_weight == null ? "" : Number(row.total_weight).toFixed(2);
       case 6: return row.screen_weight == null ? "" : Number(row.screen_weight).toFixed(2);
@@ -2645,8 +2658,8 @@
   }
 
   function buildMillSheet(dateStr, rows) {
-    // 列宽合计约 105 字符 ≈ A4 纵向可打印宽度，保证打印时不缩放、行高与字号按真实尺寸输出
-    var sh = { cols: [10, 16, 12, 14, 11, 11, 12, 12, 7], rows: [], merges: [] };
+    // 列宽按现场纸质表实测：A 8.63 / B 29.63 / C 12 / D 9.63 / E 14.13 / F 15.88 / G 17.88 / H 22.63 / I 12.25
+    var sh = { cols: [8.63, 29.63, 12, 9.63, 14.13, 15.88, 17.88, 22.63, 12.25], rows: [], merges: [] };
 
     // 第 1 行：公司名，宋体 11 号居中，行高 13.5
     sh.rows.push({ h: 13.5, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 8 }] });
@@ -2663,9 +2676,19 @@
     sh.rows.push({ h: 36, cells: hd });
 
     // 第 4 行起：每个料型一行，宋体 12 号居中，行高 123
+    // 当天没生产（总重量为空或填 0）：车号、筛分总重量、筛上（下）物重量、判定结果 划对角线
     for (var r = 0; r < rows.length; r++) {
+      var row = rows[r];
+      var noProd = (row.total_weight == null || String(row.total_weight).trim() === "" ||
+        Number(row.total_weight) === 0);
       var cells = [];
-      for (var c = 0; c < 9; c++) cells.push({ v: millCellText(rows[r], c), s: 10 });
+      for (var c = 0; c < 9; c++) {
+        if (noProd && (c === 2 || c === 5 || c === 6 || c === 7)) {
+          cells.push({ v: "", s: 16 });
+        } else {
+          cells.push({ v: millCellText(row, c), s: 10 });
+        }
+      }
       sh.rows.push({ h: 123, cells: cells });
     }
 
