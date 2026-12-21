@@ -2678,6 +2678,21 @@
     return sh;
   }
 
+  /* 区间内每一天（含首尾），最多 366 天，防止误选超长区间 */
+  function dateRange(f, t) {
+    var out = [];
+    var a = new Date(String(f) + "T00:00:00");
+    var b = new Date(String(t) + "T00:00:00");
+    if (isNaN(a.getTime()) || isNaN(b.getTime())) return out;
+    var cur = a.getTime(), end = b.getTime(), guard = 0;
+    while (cur <= end && guard < 366) {
+      out.push(ds(new Date(cur)));
+      cur += 86400000;
+      guard++;
+    }
+    return out;
+  }
+
   function exportMill() {
     var f = $("exMillFrom").value || todayStr();
     var t = $("exMillTo").value || f;
@@ -2687,30 +2702,44 @@
     apiMillRangeOf(f, t).then(function (rows) {
       btn.disabled = false;
       rows = (rows || []).filter(function (r) { return r.filled !== false; });
-      if (!rows.length) { toast("这段时间还没有筛分记录"); return; }
 
       var order = {};
       for (var i = 0; i < MILL_GOODS.length; i++) order[MILL_GOODS[i].key] = i;
 
       var g = groupByDate(rows);
-      var dates = g.dates, byDate = g.byDate;
+      /* 关键：按区间内每一天出表，不只是有记录的日子 */
+      var dates = dateRange(f, t);
+      if (!dates.length) { toast("日期区间不对，重新选一下"); return; }
 
-      var sheets = [];
+      var sheets = [], blankDays = 0;
       for (var j = 0; j < dates.length; j++) {
-        var list = byDate[dates[j]].slice();
+        var d = dates[j];
+        var list = (g.byDate[d] || []).slice();
+        if (!list.length) blankDays++;
+
+        /* 当天没做的料型补空行：货物名称、标准要求照出，其余留空，可直接打印手填 */
+        var have = {};
+        for (var q = 0; q < list.length; q++) have[list[q].goods] = true;
+        for (var m = 0; m < MILL_GOODS.length; m++) {
+          if (!have[MILL_GOODS[m].key]) {
+            list.push({ goods: MILL_GOODS[m].key, std_req: MILL_GOODS[m].std });
+          }
+        }
+
         list.sort(function (a, b) {
           var x = order[a.goods] == null ? 99 : order[a.goods];
           var y = order[b.goods] == null ? 99 : order[b.goods];
           return x - y;
         });
-        sheets.push({ name: mdDot(dates[j]), sheet: buildMillSheet(dates[j], list) });
+        sheets.push({ name: mdDot(d), sheet: buildMillSheet(d, list) });
       }
 
       var fn = dates.length === 1
         ? "厂内加工筛分记录表_" + dates[0] + ".xlsx"
         : "厂内加工筛分记录表_" + dates[0] + "_至_" + dates[dates.length - 1] + ".xlsx";
       saveXlsx(sheets, fn);
-      toast(dates.length === 1 ? "已导出 " + mdDot(dates[0]) : "已导出 " + dates.length + " 天");
+      toast("已导出 " + dates.length + " 天" +
+        (blankDays ? "（其中 " + blankDays + " 天无记录，已留空表）" : ""));
     }).catch(function (e) {
       btn.disabled = false;
       toast("导出失败：" + friendlyErr(e));
