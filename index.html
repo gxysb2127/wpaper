@@ -2737,17 +2737,9 @@
       var sheets = [], blankDays = 0;
       for (var j = 0; j < dates.length; j++) {
         var d = dates[j];
+        /* 只输出当天实际报了的料型：没报的料型（比如今天没有污泥球）不出现 */
         var list = (g.byDate[d] || []).slice();
         if (!list.length) blankDays++;
-
-        /* 当天没做的料型补空行：货物名称、标准要求照出，其余留空，可直接打印手填 */
-        var have = {};
-        for (var q = 0; q < list.length; q++) have[list[q].goods] = true;
-        for (var m = 0; m < MILL_GOODS.length; m++) {
-          if (!have[MILL_GOODS[m].key]) {
-            list.push({ goods: MILL_GOODS[m].key, std_req: MILL_GOODS[m].std });
-          }
-        }
 
         list.sort(function (a, b) {
           var x = order[a.goods] == null ? 99 : order[a.goods];
@@ -2771,8 +2763,9 @@
 
   /* ---------- 原辅材料验收登记台帐 ---------- */
   function buildRawSheet(dateStr, rows) {
-    // 列宽合计约 105 字符 ≈ A4 纵向可打印宽度，保证打印时不缩放
-    var sh = { cols: [12, 10, 25, 12, 8, 9, 12, 7, 8], rows: [], merges: [] };
+    // 列宽按现场纸质台账实测：日期 11.13 / 货物名称 13 / 供货厂家 17 / 车号 45.13 /
+    // 验收时间 8.38 / 验收结果 43.25 / 验收人 13.25 / 备注 10 / 扎带号 36.25
+    var sh = { cols: [11.13, 13, 17, 45.13, 8.38, 43.25, 13.25, 10, 36.25], rows: [], merges: [] };
 
     // 第 1 行：空行，宋体 12 号，行高 14.25
     sh.rows.push({ h: 14.25, cells: [{ v: "", s: 15 }] });
@@ -2809,7 +2802,7 @@
         { v: String(x.supplier || ""), s: 10 },
         { v: String(x.cars || ""), s: 10 },
         { v: String(x.accept_time || ""), s: 10 },
-        { v: String(x.result || ""), s: 10 },
+        { v: String(x.result || "").trim() || "/", s: 10 },
         { v: String(x.signers || ""), s: 10 },
         { v: String(x.remark || ""), s: 10 },
         { v: String(x.ties || ""), s: 10 }
@@ -2833,15 +2826,17 @@
 
   /* ---------- 原辅材料验收登记台账（月度汇总：一个表逐条列，不按天分页） ---------- */
   function buildRawMonthSheet(from, to, rows) {
-    var sh = { cols: [6, 12, 11, 26, 13, 9, 13, 17, 13, 17], rows: [], merges: [] };
+    // 列宽与单日台账一致：日期 11.13 / 货物名称 13 / 供货厂家 17 / 车号 45.13 /
+    // 验收时间 8.38 / 验收结果 43.25 / 验收人 13.25 / 备注 10 / 扎带号 36.25
+    var sh = { cols: [11.13, 13, 17, 45.13, 8.38, 43.25, 13.25, 10, 36.25], rows: [], merges: [] };
     sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
-    sh.merges.push("A1:J1");
+    sh.merges.push("A1:I1");
     sh.rows.push({ h: 34, cells: [{ v: "原辅材料验收登记台账", s: 2 }] });
-    sh.merges.push("A2:J2");
+    sh.merges.push("A2:I2");
     sh.rows.push({ h: 22, cells: [{ v: rangeText(from, to), s: 6 }] });
-    sh.merges.push("A3:J3");
+    sh.merges.push("A3:I3");
 
-    var heads = ["序号", "日期", "货物名称", "供货厂家", "车号", "验收时间", "验收结果", "验收人签名", "备注", "扎带号"];
+    var heads = ["日期", "货物名称", "供货厂家", "车号", "验收时间", "验收结果", "验收人签名", "备注", "扎带号"];
     var hd = [];
     for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 3 });
     sh.rows.push({ h: 30, cells: hd });
@@ -2849,13 +2844,12 @@
     for (var r = 0; r < rows.length; r++) {
       var x = rows[r];
       sh.rows.push({ h: 34, cells: [
-        { v: String(r + 1), s: 4 },
         { v: String(x.record_date || ""), s: 4 },
         { v: String(x.goods || ""), s: 4 },
         { v: String(x.supplier || ""), s: 5 },
         { v: String(x.cars || ""), s: 4 },
         { v: String(x.accept_time || ""), s: 4 },
-        { v: String(x.result || ""), s: 4 },
+        { v: String(x.result || "").trim() || "/", s: 4 },
         { v: String(x.signers || ""), s: 5 },
         { v: String(x.remark || ""), s: 5 },
         { v: String(x.ties || ""), s: 4 }
