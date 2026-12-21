@@ -355,13 +355,13 @@
         </div>
         <div class="row">
           <label class="fld"><span>验收人签名 <b class="req">*</b></span>
-            <input type="text" id="rawSigners" autocomplete="off" placeholder="两人用顿号分开">
+            <input type="text" id="rawSigners" autocomplete="off" placeholder="两人用空格分开">
           </label>
           <label class="fld"><span>备注</span><input type="text" id="rawRemark" autocomplete="off" placeholder="例：12.11卸"></label>
         </div>
         <div class="row">
           <label class="fld" style="flex:1 1 100%"><span>扎带号</span>
-            <input type="text" id="rawTies" autocomplete="off" placeholder="多个用逗号分开，例：SG0094297,SG0092221">
+            <input type="text" id="rawTies" autocomplete="off" placeholder="多个用空格分开，例：SG0094297 SG0092221">
           </label>
         </div>
 
@@ -1101,7 +1101,7 @@
           : "<label class='fld'><span>车号 <span class='opt'>（此项不填）</span></span><input type='text' data-f='cars' autocomplete='off' readonly placeholder='本料型不记车号'></label>") +
         "<label class='fld'><span>取样时间</span><input type='text' data-f='sample_time' autocomplete='off' placeholder='多段用空格隔开，例：12.26值班 未生产 12.27白班 16:30'></label>" +
         "</div>" +
-        "<label class='fld'><span>取样人员</span><input type='text' data-f='samplers' autocomplete='off' placeholder='参与取样的人，用顿号分开'></label>" +
+        "<label class='fld'><span>取样人员</span><input type='text' data-f='samplers' autocomplete='off' placeholder='参与取样的人，用空格分开'></label>" +
         "<div class='row'>" +
         "<label class='fld'><span>筛分样品总重量 <span class='opt'>(kg)</span></span><input type='number' step='0.01' inputmode='decimal' data-f='total_weight' placeholder='0.00'></label>" +
         "<label class='fld'><span>" + kindTxt + " <span class='opt'>(kg)</span></span><input type='number' step='0.01' inputmode='decimal' data-f='screen_weight' placeholder='0.00'></label>" +
@@ -2638,6 +2638,13 @@
     return t.split(/[\s,，、\/／;；]+/).filter(function (x) { return x; }).join("\n");
   }
 
+  /* 多个车号 / 扎带号：统一成空格分隔的一行（历史数据里的逗号顿号也一并规整） */
+  function oneLineCars(v) {
+    var t = String(v == null ? "" : v).trim();
+    if (!t) return "";
+    return t.split(/[,，、\/／;；]+/).join(" ").replace(/\s+/g, " ").trim();
+  }
+
   function millCellText(row, ci) {
     var def = millDef(row.goods) || { kind: "up", limit: 10 };
     var kindTxt = def.kind === "up" ? "筛上物" : "筛下物";
@@ -2646,7 +2653,7 @@
     switch (ci) {
       case 0: return String(row.goods || "");
       case 1: return String(row.std_req || def.std || "");
-      case 2: return wrapItems(row.cars);
+      case 2: return oneLineCars(row.cars);
       case 3: return wrapItems(row.sample_time);
       case 4: return wrapItems(row.samplers);
       case 5: return row.total_weight == null ? "" : Number(row.total_weight).toFixed(2);
@@ -2793,19 +2800,21 @@
     for (var k = 0; k < heads.length; k++) hd.push({ v: heads[k], s: 10 });
     sh.rows.push({ h: 20.25, cells: hd });
 
-    // 第 5 行起：数据，宋体 12 号居中，行高 28.5
+    // 第 5 行起：数据，宋体 12 号居中；验收人签名多人上下排，行高随人数撑开
     for (var r = 0; r < rows.length; r++) {
       var x = rows[r];
-      sh.rows.push({ h: 28.5, cells: [
+      var sg = wrapItems(x.signers || "");
+      var lines = sg ? sg.split("\n").length : 1;
+      sh.rows.push({ h: Math.max(28.5, lines * 18 + 8), cells: [
         { v: String(x.record_date || ""), s: 10 },
         { v: String(x.goods || ""), s: 10 },
         { v: String(x.supplier || ""), s: 10 },
-        { v: String(x.cars || ""), s: 10 },
+        { v: oneLineCars(x.cars), s: 10 },
         { v: String(x.accept_time || ""), s: 10 },
         { v: String(x.result || "").trim() || "/", s: 10 },
-        { v: String(x.signers || ""), s: 10 },
+        { v: sg, s: 10 },
         { v: String(x.remark || ""), s: 10 },
-        { v: String(x.ties || ""), s: 10 }
+        { v: oneLineCars(x.ties), s: 10 }
       ] });
     }
     return sh;
@@ -2843,16 +2852,18 @@
 
     for (var r = 0; r < rows.length; r++) {
       var x = rows[r];
-      sh.rows.push({ h: 34, cells: [
+      var sg = wrapItems(x.signers || "");
+      var lines = sg ? sg.split("\n").length : 1;
+      sh.rows.push({ h: Math.max(34, lines * 18 + 8), cells: [
         { v: String(x.record_date || ""), s: 4 },
         { v: String(x.goods || ""), s: 4 },
-        { v: String(x.supplier || ""), s: 5 },
-        { v: String(x.cars || ""), s: 4 },
+        { v: String(x.supplier || ""), s: 4 },
+        { v: oneLineCars(x.cars), s: 4 },
         { v: String(x.accept_time || ""), s: 4 },
         { v: String(x.result || "").trim() || "/", s: 4 },
-        { v: String(x.signers || ""), s: 5 },
-        { v: String(x.remark || ""), s: 5 },
-        { v: String(x.ties || ""), s: 4 }
+        { v: sg, s: 4 },
+        { v: String(x.remark || ""), s: 4 },
+        { v: oneLineCars(x.ties), s: 4 }
       ] });
     }
     return sh;
