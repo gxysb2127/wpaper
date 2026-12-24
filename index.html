@@ -111,6 +111,17 @@
   input[readonly]{background:#f4f6f8;color:var(--ink-2)}
   .fld .tip{font-size:12px;color:var(--ink-3);margin-top:4px;line-height:1.4}
 
+  /* ---------- 输入联想下拉 ---------- */
+  .sug-wrap{position:relative}
+  .sug-list{position:absolute;left:0;right:0;top:100%;margin-top:2px;z-index:60;background:var(--surface);
+    border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:0 6px 18px rgba(18,33,46,.16);
+    max-height:230px;overflow-y:auto;display:none}
+  .sug-list.on{display:block}
+  .sug-list .it{padding:9px 11px;font-size:15px;line-height:1.35;border-bottom:1px solid var(--line);cursor:pointer;word-break:break-all}
+  .sug-list .it:last-child{border-bottom:0}
+  .sug-list .it.sel{background:var(--accent-soft)}
+  .sug-list .it b{color:var(--accent);font-weight:700}
+
   /* ---------- 按钮 ---------- */
   .btn{
     font-family:inherit;font-size:15px;font-weight:600;line-height:1.2;
@@ -336,12 +347,18 @@
 
         <div class="row">
           <label class="fld" style="flex:1 1 100%"><span>货物名称 <b class="req">*</b></span>
-            <input type="text" id="rawGoods" list="goodsList" autocomplete="off" placeholder="例：高碳锰铁">
+            <div class="sug-wrap">
+              <input type="text" id="rawGoods" autocomplete="off" placeholder="例：高碳锰铁">
+              <div class="sug-list" id="goodsSug"></div>
+            </div>
           </label>
         </div>
         <div class="row">
           <label class="fld" style="flex:1 1 100%"><span>供货厂家</span>
-            <input type="text" id="rawSupplier" list="supplierList" autocomplete="off" placeholder="例：化德县蒙誉铁合金有限公司">
+            <div class="sug-wrap">
+              <input type="text" id="rawSupplier" autocomplete="off" placeholder="例：化德县蒙誉铁合金有限公司">
+              <div class="sug-list" id="supplierSug"></div>
+            </div>
           </label>
         </div>
         <div class="row">
@@ -1409,6 +1426,96 @@
     el.innerHTML = out.map(function (v) { return "<option value='" + esc(v) + "'></option>"; }).join("");
   }
 
+  /* ---------- 输入联想：按输入的字索引候选，首次输入后记住 ---------- */
+  var SUG_KEY = "wpaper_sug_v1";
+  function sugRead() {
+    try { return JSON.parse(localStorage.getItem(SUG_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function sugRemember(k, v) {
+    v = String(v || "").trim();
+    if (!v) return;
+    var all = sugRead(), arr = all[k] || [];
+    if (arr.indexOf(v) < 0) {
+      arr.unshift(v);
+      all[k] = arr.slice(0, 200);
+      try { localStorage.setItem(SUG_KEY, JSON.stringify(all)); } catch (e) {}
+    }
+  }
+  function sugAll(k, base) {
+    var out = [], seen = {};
+    function add(v) {
+      v = String(v || "").trim();
+      if (!v || seen[v]) return;
+      seen[v] = 1; out.push(v);
+    }
+    var st = sugRead()[k] || [];
+    for (var i = 0; i < st.length; i++) add(st[i]);
+    for (var j = 0; j < base.length; j++) add(base[j]);
+    return out;
+  }
+  function bindSuggest(inputId, listId, key, getBase) {
+    var inp = $(inputId), box = $(listId);
+    if (!inp || !box || inp.__sug) return;
+    inp.__sug = 1;
+    var cur = [], idx = -1;
+
+    function close() { box.classList.remove("on"); box.innerHTML = ""; cur = []; idx = -1; }
+    function paint() {
+      var its = box.querySelectorAll(".it");
+      for (var i = 0; i < its.length; i++) its[i].classList.toggle("sel", i === idx);
+      if (idx >= 0 && its[idx] && its[idx].scrollIntoView) its[idx].scrollIntoView({ block: "nearest" });
+    }
+    function pick(v) {
+      inp.value = v;
+      sugRemember(key, v);
+      close();
+      try { inp.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
+    }
+    function show() {
+      var q = String(inp.value || "").trim();
+      if (!q) { close(); return; }
+      var ql = q.toLowerCase();
+      var hit = sugAll(key, getBase()).filter(function (v) { return v.toLowerCase().indexOf(ql) >= 0; });
+      hit.sort(function (a, b) {
+        var ap = a.toLowerCase().indexOf(ql) === 0 ? 0 : 1;
+        var bp = b.toLowerCase().indexOf(ql) === 0 ? 0 : 1;
+        return ap - bp || a.length - b.length;
+      });
+      hit = hit.slice(0, 12);
+      if (!hit.length) { close(); return; }
+      cur = hit; idx = -1;
+      box.innerHTML = hit.map(function (v) {
+        var p = v.toLowerCase().indexOf(ql);
+        var h = p >= 0
+          ? esc(v.slice(0, p)) + "<b>" + esc(v.slice(p, p + q.length)) + "</b>" + esc(v.slice(p + q.length))
+          : esc(v);
+        return "<div class='it' data-v='" + esc(v) + "'>" + h + "</div>";
+      }).join("");
+      box.classList.add("on");
+    }
+
+    inp.addEventListener("input", show);
+    inp.addEventListener("focus", function () { if (String(inp.value || "").trim()) show(); });
+    inp.addEventListener("blur", function () {
+      sugRemember(key, inp.value);
+      setTimeout(close, 180);
+    });
+    inp.addEventListener("keydown", function (e) {
+      if (!box.classList.contains("on")) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); idx = Math.min(idx + 1, cur.length - 1); paint(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); idx = Math.max(idx - 1, 0); paint(); }
+      else if (e.key === "Enter") { if (idx >= 0) { e.preventDefault(); pick(cur[idx]); } }
+      else if (e.key === "Escape") { close(); }
+    });
+    box.addEventListener("mousedown", function (e) {
+      var t = e.target;
+      while (t && t !== box && !(t.className && String(t.className).indexOf("it") >= 0)) t = t.parentNode;
+      if (!t || t === box) return;
+      e.preventDefault();
+      pick(t.getAttribute("data-v"));
+    });
+  }
+
   function buildDatalists() {
     var g = RAW_GOODS.slice(), s = RAW_SUPPLIERS.slice(), n = [], r = RAW_RESULTS.slice();
     for (var i = 0; i < rawCache.length; i++) {
@@ -1428,6 +1535,16 @@
     fillDatalist("supplierList", s);
     fillDatalist("resultList", r);
     fillDatalist("nameList", n);
+    bindSuggest("rawGoods", "goodsSug", "goods", function () {
+      var a = RAW_GOODS.slice();
+      for (var i = 0; i < rawCache.length; i++) if (rawCache[i].goods) a.push(rawCache[i].goods);
+      return a;
+    });
+    bindSuggest("rawSupplier", "supplierSug", "supplier", function () {
+      var a = RAW_SUPPLIERS.slice();
+      for (var i = 0; i < rawCache.length; i++) if (rawCache[i].supplier) a.push(rawCache[i].supplier);
+      return a;
+    });
   }
 
   function defaultSigners() {
@@ -2457,7 +2574,7 @@
     '<diagonal style="thin"><color rgb="FF000000"/></diagonal></border>' +
     '</borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="17">' +
+    '<cellXfs count="18">' +
     // 0 默认：10 常规 无框 左
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
     // 1 12 加粗 无框 居中（交接班公司名 / 原辅料日期行）
@@ -2492,6 +2609,8 @@
     '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
     // 16 12 常规 有框 居中 对角线（未生产：车号 / 重量 / 判定 划斜杠）
     '<xf numFmtId="0" fontId="5" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    // 17 12 常规 无框 左（原辅料编号，不加粗）
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
@@ -2795,22 +2914,22 @@
     // 第 1 行：空行，宋体 12 号，行高 14.25
     sh.rows.push({ h: 14.25, cells: [{ v: "", s: 15 }] });
 
-    // 第 2 行：上下两行文字（公司名 12 号加粗 / 表名 14 号加粗），行高 37.5
+    // 第 2 行：上下两行文字（公司名 12 号加粗 / 表名 14 号加粗）+ 右上角编号（不加粗），行高 37.5
     sh.rows.push({ h: 37.5, cells: [{ s: 15, runs: [
       { v: "沙钢集团安阳永兴特钢有限公司", sz: 12, b: true },
       { v: "\n原辅材料验收登记台账", sz: 14, b: true }
-    ] }] });
-    sh.merges.push("A2:I2");
+    ] }, null, null, null, null, null,
+      { v: "编号：SGYX04.02.024-D", s: 17 }, null, null] });
+    sh.merges.push("A2:F2");
+    sh.merges.push("G2:H2");
 
-    // 第 3 行：日期 + 编号，宋体 12 号加粗，行高 17.25
+    // 第 3 行：日期，宋体 12 号加粗，行高 17.25
     var p = String(dateStr || "").split("-");
     var dateTxt = p.length === 3
       ? (Number(p[0]) + " 年 " + Number(p[1]) + " 月 " + Number(p[2]) + " 日")
       : "年    月    日";
-    sh.rows.push({ h: 17.25, cells: [{ v: dateTxt, s: 1 }, null, null, null, null,
-      { v: "编号：SGFX04.02.024-D", s: 13 }, null, null, null] });
+    sh.rows.push({ h: 17.25, cells: [{ v: dateTxt, s: 1 }] });
     sh.merges.push("A3:E3");
-    sh.merges.push("F3:I3");
 
     // 第 4 行：表头，宋体 12 号居中，行高 20.25
     var heads = ["日期", "货物名称", "供货厂家", "车号", "验收时间", "验收结果", "验收人签名", "备注", "扎带号"];
@@ -2858,8 +2977,10 @@
     var sh = { cols: [11.13, 13, 17, 45.13, 8.38, 43.25, 13.25, 10, 36.25], rows: [], merges: [] };
     sh.rows.push({ h: 24, cells: [{ v: "沙钢集团安阳永兴特钢有限公司", s: 1 }] });
     sh.merges.push("A1:I1");
-    sh.rows.push({ h: 34, cells: [{ v: "原辅材料验收登记台账", s: 2 }] });
-    sh.merges.push("A2:I2");
+    sh.rows.push({ h: 34, cells: [{ v: "原辅材料验收登记台账", s: 2 }, null, null, null, null, null,
+      { v: "编号：SGYX04.02.024-D", s: 17 }, null, null] });
+    sh.merges.push("A2:F2");
+    sh.merges.push("G2:H2");
     sh.rows.push({ h: 22, cells: [{ v: rangeText(from, to), s: 6 }] });
     sh.merges.push("A3:I3");
 
