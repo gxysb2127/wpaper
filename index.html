@@ -1025,6 +1025,8 @@
       $("exShTo").value = ds(new Date());
     }
     loadCrew();
+    sugCloudAt = 0;
+    try { buildDatalists(); } catch (e) {}
     switchTab("mill");
     checkDb();
   }
@@ -1428,6 +1430,30 @@
 
   /* ---------- 输入联想：按输入的字索引候选，首次输入后记住 ---------- */
   var SUG_KEY = "wpaper_sug_v1";
+  /* 云端共享词库：从云端台账 raw_accept 里取所有录过的货物名称 / 供货厂家，全员共用 */
+  var sugCloud = { goods: [], supplier: [] };
+  var sugCloudAt = 0, sugClouding = null, sugRefresh = [];
+  function sugCloudLoad() {
+    if (sugCloudAt && Date.now() - sugCloudAt < 300000) return;
+    if (sugClouding || typeof api !== "function") return;
+    sugClouding = api("/rest/v1/" + T_RAW + "?select=goods,supplier&order=created_at.desc&limit=3000")
+      .then(function (rows) {
+        var g = [], sp = [], sg = {}, ss = {};
+        for (var i = 0; i < (rows || []).length; i++) {
+          var a = String(rows[i].goods || "").trim();
+          var b = String(rows[i].supplier || "").trim();
+          if (a && !sg[a]) { sg[a] = 1; g.push(a); }
+          if (b && !ss[b]) { ss[b] = 1; sp.push(b); }
+        }
+        sugCloud = { goods: g, supplier: sp };
+        sugCloudAt = Date.now();
+      })
+      .catch(function () { sugCloudAt = Date.now(); })
+      .then(function () {
+        sugClouding = null;
+        for (var i = 0; i < sugRefresh.length; i++) { try { sugRefresh[i](); } catch (e) {} }
+      });
+  }
   function sugRead() {
     try { return JSON.parse(localStorage.getItem(SUG_KEY) || "{}") || {}; } catch (e) { return {}; }
   }
@@ -1448,6 +1474,8 @@
       if (!v || seen[v]) return;
       seen[v] = 1; out.push(v);
     }
+    var cl = sugCloud[k] || [];
+    for (var c = 0; c < cl.length; c++) add(cl[c]);
     var st = sugRead()[k] || [];
     for (var i = 0; i < st.length; i++) add(st[i]);
     for (var j = 0; j < base.length; j++) add(base[j]);
@@ -1494,6 +1522,9 @@
       box.classList.add("on");
     }
 
+    sugRefresh.push(function () {
+      try { if (document.activeElement === inp && String(inp.value || "").trim()) show(); } catch (e) {}
+    });
     inp.addEventListener("input", show);
     inp.addEventListener("focus", function () { if (String(inp.value || "").trim()) show(); });
     inp.addEventListener("blur", function () {
@@ -1540,6 +1571,7 @@
       for (var i = 0; i < rawCache.length; i++) if (rawCache[i].goods) a.push(rawCache[i].goods);
       return a;
     });
+    sugCloudLoad();
     bindSuggest("rawSupplier", "supplierSug", "supplier", function () {
       var a = RAW_SUPPLIERS.slice();
       for (var i = 0; i < rawCache.length; i++) if (rawCache[i].supplier) a.push(rawCache[i].supplier);
